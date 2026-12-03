@@ -5,3 +5,4 @@ key          = "infra-bootstrap/terraform.tfstate"
 region       = "eu-north-1"
 use_lockfile = true
 encrypt      = true
+profile      = "kimallus"

@@ -1,2 +1,5 @@
 # Copy to terraform.tfvars (not in the repo).
-alert_email = "you@example.com"
+alert_email           = "you@example.com"
+account_id            = "111111111111" # workload account (kimallus)
+management_account_id = "222222222222"
+other_account_ids     = ["222222222222", "333333333333"] # management, identity admin

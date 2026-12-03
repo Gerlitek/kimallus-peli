@@ -6,6 +6,7 @@ Tick the items as the work goes on. Costs: `costs.md`.
 - [ ] MFA on the root user; root is not used for daily work
 - [ ] Own user for daily work (IAM Identity Center or IAM)
 - [ ] Budgets: alerts at 2, 4 and 6 USD (actual spend)
+- [ ] Organization budget in the management account: 1 USD for the other accounts
 - [ ] Cost Anomaly Detection on (new accounts have a default monitor: check it)
 - [ ] Calendar reminder: the Free plan ends (6 months after the account was created). Upgrade to the Paid plan in time, otherwise the account is closed.
 - [ ] Upgrade date: ______
@@ -89,3 +90,5 @@ Tick the items as the work goes on. Costs: `costs.md`.
 | 2026-11-27 | Uptime check from GitHub Actions twice a day | free, no secrets; a second line next to the kill switch |
 | 2026-11-27 | Deploy role trust on `sub` (environment `production`) and `aud`; branch limit from the GitHub environment | the standard condition; GitHub already allows only `main` in `production` |
 | 2026-11-27 | Cost Anomaly Detection checked by hand, not in Terraform | AWS creates a default monitor; a second one would duplicate it |
+| 2026-12-03 | Everything for the game in the member account `kimallus`, not in the management account | the management account only runs the organization and billing; SCPs apply to member accounts only |
+| 2026-12-03 | A second budget in the management account: 1 USD for the accounts that should cost nothing | catches costs outside the game's account without repeating its alerts |

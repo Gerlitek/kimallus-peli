@@ -188,6 +188,8 @@ The site must be safe to leave online without anyone watching for cost mail.
 - To settle when it is built: the request limit; CloudFront metrics are in `us-east-1`, so the alarm lives there; the budget is in Terraform and the switch in CDK; a later deploy must not turn a tripped distribution back on by accident.
 - Not guaranteed to be instant: the alarm and disabling the distribution each take minutes.
 
+Open question, found 2026-12-03: the organization has an AWS-provided region restriction SCP on its root. It allows `eu-north-1` fully, but in `us-east-1` only global services (ACM, CloudFront, IAM, Budgets, CloudWatch reads). From the `kimallus` account, CloudFormation, Lambda, SNS and `cloudwatch:PutMetricAlarm` are denied in `us-east-1`. That blocks a CDK certificate stack and the alarm design above. To decide before the web stack: work within the SCP, or change it from the management account.
+
 Open question: the CloudFront flat-rate Free plan (0 USD, no overage charges). Is it available to this account type, and does it accept a Lambda Function URL origin? The kill switch is built either way.
 
 ## 4. Data
@@ -216,7 +218,7 @@ Two tools, each with its own job. The same resource is never in both.
 
 | Layer | Tool | Content | Who runs it |
 |---|---|---|---|
-| Account baseline | Terraform | budget and alerts, GitHub OIDC provider, deploy role, state bucket | the owner, by hand |
+| Account baseline | Terraform | budgets and alerts, GitHub OIDC provider, deploy role, state bucket | the owner, by hand |
 | Application | CDK (TypeScript) | S3, CloudFront, Lambda, DynamoDB, nightly job | GitHub Actions after approval |
 
 Reasons:
@@ -232,13 +234,16 @@ infra-bootstrap/
   versions.tf      Terraform and provider versions, S3 backend
   state.tf         state bucket: versioning, SSE-S3 encryption, Block Public Access
   budget.tf        budget 6 USD/month, alerts at 2, 4 and 6 USD (actual spend)
+  org-budget.tf    management account: 1 USD alert for the accounts that should cost nothing
   github-oidc.tf   OIDC provider and deploy role
-  variables.tf     region, repo, alert email
+  variables.tf     region, profiles, account IDs, repo, alert email
   outputs.tf       deploy role ARN (for a GitHub variable), state bucket name
   *.example        templates for terraform.tfvars and backend.hcl
 ```
 
 - Region `eu-north-1` (Stockholm). Budgets and IAM are global.
+- Accounts: the account is in an AWS Organization. Everything for the game is in the member account `kimallus`; the management account only runs the organization and billing. The management account holds one resource from this code: a budget that alerts at 1 USD if the accounts that should cost nothing (management, identity admin) cost anything. It does not repeat the `kimallus` account's own alerts.
+- Two providers, one per account, each with its CLI profile and `allowed_account_ids`, so a plan against the wrong account stops before it runs. Account IDs are in `terraform.tfvars`, not in the repo.
 - State in S3, locked with S3's own lock file (`use_lockfile`), no DynamoDB table. The first run uses local state, then `terraform init -migrate-state` moves it to the bucket.
 - The backend bucket name is in `backend.hcl` and the variables in `terraform.tfvars`; neither is in the repo. `.terraform.lock.hcl` is in the repo.
 - The deploy role trusts only this repo's `production` environment. In GitHub, `production` requires the owner's approval and allows only the `main` branch. The role's only permission is to assume CDK's bootstrap roles (`cdk-*`); no direct permissions to resources.
@@ -249,8 +254,10 @@ infra-bootstrap/
 First run, by the owner:
 
 ```
+aws login --profile kimallus                        # pick the kimallus account
+aws login --profile gerlitek-management             # pick the management account
 cd infra-bootstrap
-cp terraform.tfvars.example terraform.tfvars        # fill in alert_email
+cp terraform.tfvars.example terraform.tfvars        # fill in alert_email and account IDs
 printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
 terraform init && terraform plan                    # review, then: terraform apply
 cp backend.hcl.example backend.hcl                  # bucket from: terraform output state_bucket
