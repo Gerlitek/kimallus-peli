@@ -8,6 +8,11 @@ resource "aws_iam_openid_connect_provider" "github" {
 # Only jobs in this repo's "production" environment may assume the role.
 # The environment allows only the main branch and requires the owner's approval,
 # so the branch limit is enforced by GitHub, not by this condition.
+locals {
+  github_owner = split("/", var.github_repo)[0]
+  github_name  = split("/", var.github_repo)[1]
+}
+
 data "aws_iam_policy_document" "deploy_trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -26,7 +31,7 @@ data "aws_iam_policy_document" "deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:environment:production"]
+      values   = ["repo:${local.github_owner}@${var.github_owner_id}/${local.github_name}@${var.github_repo_id}:environment:production"]
     }
   }
 }
