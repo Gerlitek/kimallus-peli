@@ -58,6 +58,21 @@ variable "github_repo" {
   default     = "Gerlitek/kimallus-peli"
 }
 
+# GitHub's OIDC subject carries the immutable numeric IDs next to the names
+# (repo:<owner>@<owner id>/<name>@<repo id>:...), so a renamed or re-registered
+# name cannot take over the trust. Public values: `gh api repos/<owner>/<name>`.
+variable "github_owner_id" {
+  description = "Numeric ID of the repository owner on GitHub."
+  type        = string
+  default     = "263029107"
+}
+
+variable "github_repo_id" {
+  description = "Numeric ID of the repository on GitHub."
+  type        = string
+  default     = "1467806656"
+}
+
 variable "alert_email" {
   description = "Address for budget alerts. Set in terraform.tfvars, which is not in the repo."
   type        = string
