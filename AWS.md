@@ -49,7 +49,8 @@ Tick the items as the work goes on. Costs: `costs.md`.
 ## 5. Cost guards
 - [ ] No NAT Gateway, no VPC for Lambda
 - [ ] DynamoDB provisioned Standard within the always-free 25 WCU / 25 RCU (table and index 5 each), not on-demand
-- [ ] No EC2, RDS, ELB, X-Ray or WAF
+- [ ] No EC2, RDS, ELB or X-Ray. WAF only as part of the CloudFront Free plan (0 USD); outside a plan a web ACL costs 5 USD/month
+- [x] CloudFront Free plan subscribed; WAF rate limits (per IP and for all requests) attached; the per-IP limit tested (2026-12-03)
 - [ ] S3 lifecycle rule for raw data (30 days)
 - [ ] CloudFront cache key without query strings, headers or cookies, so the leaderboard cache cannot be bypassed
 - [ ] Function URL with IAM auth (OAC) only: direct calls are refused before the function runs
@@ -58,7 +59,7 @@ Tick the items as the work goes on. Costs: `costs.md`.
 - [ ] Kill switch tested once on purpose, and the way back documented. A full shutdown: visitors see CloudFront's error page.
 - [x] Uptime check from GitHub Actions twice a day (`monitor.yml`): pages answer, certificate is renewed. A second line only: GitHub pauses schedules after 60 days without repository activity.
 - [ ] `monitor.yml` checked after the move to CloudFront (same address, certificate from ACM)
-- [ ] Find out: CloudFront flat-rate Free plan (0 USD, no overage). Open questions: is it available to this account type, and does it accept a Lambda Function URL origin? The kill switch stays either way.
+- [ ] Find out with the API stack: does the Free plan accept a Lambda Function URL origin?
 - [ ] No CloudFront access logs (they would store IP addresses)
 - [ ] Cost Explorer checked a week after the first deploy
 - [ ] Monthly check: bill against the estimate (target under 6 USD)
@@ -94,3 +95,4 @@ Tick the items as the work goes on. Costs: `costs.md`.
 | 2026-12-03 | Region SCP kept as AWS made it; the CloudFront certificate in Terraform (`us-east-1`) | the SCP denies CloudFormation in `us-east-1`; ACM's own API is allowed |
 | 2026-12-03 | CDK deploys with a limited policy and a permissions boundary, not `AdministratorAccess` | the CI role reaches CloudFormation's rights, so those rights are the real limit |
 | 2026-12-03 | Kill switch design chosen after trying the CloudFront Free plan on the real distribution | with the Free plan CloudFront cannot add cost, and the switch only watches Lambda |
+| 2026-12-03 | Cost guards in three layers: CloudFront Free plan, WAF rate limits, Lambda guards with a kill switch | costs are prevented by design first; shutting the site down is the last resort |

@@ -40,7 +40,7 @@
 - Lambda reserved concurrency (5).
 - Daily request caps in the API (DynamoDB counter, 429 above the cap). They protect the database, not the request charges of CloudFront and Lambda.
 - Kill switch for the request charges: an alarm on the request count disables the CloudFront distribution without anyone watching the mail. The switch mails the owner; the site stays off until turned back on. Planned, not built yet.
-- To find out: the CloudFront flat-rate Free plan (no overage charges). The kill switch stays either way.
+- CloudFront flat-rate Free plan (0 USD, no overage charges), active. Its included WAF web ACL carries rate limits that cap the traffic reaching S3 and Lambda.
 - No CloudFront access logs.
 - Small DynamoDB capacity works as a ceiling.
 - S3 lifecycle rule for raw data.

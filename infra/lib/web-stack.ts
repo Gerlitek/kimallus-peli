@@ -18,6 +18,8 @@ export interface WebStackProps extends StackProps {
   domainName: string;
   /** ACM certificate in us-east-1, created in Terraform. */
   certificateArn?: string;
+  /** WAF web ACL (us-east-1), created in Terraform. Required by the CloudFront Free plan. */
+  webAclArn?: string;
 }
 
 const functionsDir = join(import.meta.dirname, '../functions');
@@ -61,6 +63,7 @@ export class WebStack extends Stack {
       defaultRootObject: 'index.html',
       domainNames: certificate ? [props.domainName] : undefined,
       certificate,
+      webAclId: props.webAclArn,
       minimumProtocolVersion: certificate && cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100, // Europe and North America, the cheapest class

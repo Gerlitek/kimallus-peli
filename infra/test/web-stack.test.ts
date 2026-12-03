@@ -6,7 +6,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { WebStack } from '../lib/web-stack';
 
-function synth(certificateArn?: string): Template {
+function synth(certificateArn?: string, webAclArn?: string): Template {
   const dist = mkdtempSync(join(tmpdir(), 'kimallus-dist-'));
   writeFileSync(join(dist, 'index.html'), '<!doctype html>');
   const stack = new WebStack(new App(), 'test', {
@@ -14,6 +14,7 @@ function synth(certificateArn?: string): Template {
     webDistPath: dist,
     domainName: 'game.example.com',
     certificateArn,
+    webAclArn,
   });
   return Template.fromStack(stack);
 }
@@ -71,6 +72,13 @@ describe('web stack', () => {
 
   it('keeps logs for 7 days', () => {
     template.allResourcesProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 });
+  });
+
+  it('attaches the web ACL when one is given', () => {
+    const acl = 'arn:aws:wafv2:us-east-1:111111111111:global/webacl/site/abc';
+    synth(undefined, acl).hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: { WebACLId: acl },
+    });
   });
 
   it('uses the custom domain only with a certificate', () => {
