@@ -52,9 +52,11 @@ jobs:
       contents: read
       id-token: write # for the OIDC token that AWS exchanges for credentials
     env:
-      # From Terraform outputs, stored as variables of the environment "production".
-      CERTIFICATE_ARN: ${{ vars.CERTIFICATE_ARN }}
-      WEB_ACL_ARN: ${{ vars.WEB_ACL_ARN }}
+      # From Terraform outputs, stored as secrets of the environment "production".
+      # Secrets, not variables: the ARNs hold the account ID, and the logs of a public
+      # repo print every variable. Secrets are masked from the first line on.
+      CERTIFICATE_ARN: ${{ secrets.CERTIFICATE_ARN }}
+      WEB_ACL_ARN: ${{ secrets.WEB_ACL_ARN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -65,9 +67,9 @@ jobs:
       - run: npm run build
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: eu-north-1
-          mask-aws-account-id: true # the logs of a public repo must not show the account ID
+          mask-aws-account-id: true # also masks the account ID in CDK's output
       - name: Refuse to deploy without the web ACL
         # The CloudFront Free plan needs the web ACL: a deploy without it would try to detach it.
         run: test -n "$WEB_ACL_ARN"
