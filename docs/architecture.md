@@ -280,7 +280,7 @@ terraform init -migrate-state -backend-config=backend.hcl
 rm terraform.tfstate terraform.tfstate.backup       # after checking the state is in S3
 ```
 
-Then `terraform output deploy_role_arn` goes to the GitHub environment `production` as the variable `AWS_DEPLOY_ROLE_ARN`.
+Then the outputs `deploy_role_arn`, `web_acl_arn` and `certificate_arn` go to the GitHub environment `production` as the secrets `AWS_DEPLOY_ROLE_ARN`, `WEB_ACL_ARN` and `CERTIFICATE_ARN`. Secrets, not variables: the ARNs hold the account ID, and workflow logs print variables in clear text.
 
 ### CDK: `infra/`
 
