@@ -19,13 +19,13 @@ Tick the items as the work goes on. Costs: `costs.md`.
 ## 2. Terraform, CDK and deployment
 - [x] Terraform baseline (`infra-bootstrap/`): state bucket, budget, OIDC; `terraform plan` reviewed before `apply` (2026-12-03)
 - [x] State moved to S3 (`-migrate-state`), no `*.tfstate` files in the repo
-- [ ] `cdk bootstrap` done with `--cloudformation-execution-policies` (the limited policy from Terraform, not `AdministratorAccess`)
+- [x] `cdk bootstrap` done with `--cloudformation-execution-policies` (the limited policy from Terraform, not `AdministratorAccess`)
 - [x] GitHub Actions OIDC, IAM role limited to this repo's `production` environment; role ARN in the environment variable `AWS_DEPLOY_ROLE_ARN`
 - [x] GitHub environment `production`: owner approval required, `main` branch only
 - [x] `main` protected from force pushes and deletion (repository ruleset)
 - [x] The deploy role can only assume CDK's `cdk-*` roles
 - [x] No permanent `AdministratorAccess` for the deploy role
-- [ ] `cdk diff` before every deploy
+- [x] `cdk diff` before every deploy (a step in `infra.yml`)
 - [ ] Trial stacks removed (`cdk destroy`)
 - [ ] CDK stack tests (`assertions`) and Lambda tests (Vitest)
 

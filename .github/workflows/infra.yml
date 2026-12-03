@@ -1,0 +1,79 @@
+# AWS application (infra/, AWS CDK): tests on every change, deploy by hand.
+# Pushes and pull requests only test and synthesize, without AWS credentials.
+# The deploy runs only when the owner starts the workflow on main (Actions > infra >
+# Run workflow, or `gh workflow run infra`) and approves it in the environment "production".
+# AWS sign-in is OIDC: short-lived credentials, no stored keys. The role may only
+# assume CDK's bootstrap roles, and CloudFormation works with a limited policy
+# (infra-bootstrap/cdk-permissions.tf).
+name: infra
+
+on:
+  push:
+    branches: [main]
+    paths: ['infra/**', 'web/**', 'shared/**', 'package.json', 'package-lock.json', '.github/workflows/infra.yml']
+  pull_request:
+    paths: ['infra/**', 'web/**', 'shared/**', 'package.json', 'package-lock.json', '.github/workflows/infra.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  # Never cancel a running deploy halfway. Only superseded pull request runs are cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -w @kimallus/infra # type check and stack tests
+      - run: npm run build # the stack uploads web/dist
+      - name: Synthesize the stacks (placeholder account, no AWS access)
+        working-directory: infra
+        env:
+          CDK_DEFAULT_ACCOUNT: '111111111111'
+        run: npx cdk synth --quiet
+
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # for the OIDC token that AWS exchanges for credentials
+    env:
+      # From Terraform outputs, stored as variables of the environment "production".
+      CERTIFICATE_ARN: ${{ vars.CERTIFICATE_ARN }}
+      WEB_ACL_ARN: ${{ vars.WEB_ACL_ARN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-north-1
+          mask-aws-account-id: true # the logs of a public repo must not show the account ID
+      - name: Refuse to deploy without the web ACL
+        # The CloudFront Free plan needs the web ACL: a deploy without it would try to detach it.
+        run: test -n "$WEB_ACL_ARN"
+      - name: Show the changes
+        working-directory: infra
+        run: npx cdk diff --all
+      - name: Deploy
+        working-directory: infra
+        run: npx cdk deploy --all --require-approval never

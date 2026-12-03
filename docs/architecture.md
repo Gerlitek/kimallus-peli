@@ -310,7 +310,7 @@ infra/
 | `web.yml` | type check, Vitest, build; when started by hand, approval and rsync to the web host (interim) |
 | `monitor.yml` | twice a day: the game and stats pages answer, the certificate has at least 14 days left; a failed run mails the owner |
 | `api.yml` (planned) | lint, test |
-| `infra.yml` (planned) | `cdk synth`, tests, `cdk diff` on pull requests, deploy from main behind approval (GitHub environment) |
+| `infra.yml` | stack tests and `cdk synth` without AWS access; when started by hand on `main`: approval, OIDC sign-in, `cdk diff`, `cdk deploy`. The account ID is masked in the logs. `cdk diff` is not run on pull requests, because the role trusts only the approved `production` environment. |
 | `bootstrap.yml` (planned) | `terraform fmt -check` and `terraform validate`, no AWS credentials; `apply` only from the owner's machine |
 
 AWS login with OIDC. The role trusts only this repo's `main` branch and `production` environment.
