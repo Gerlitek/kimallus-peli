@@ -12,9 +12,9 @@ new WebStack(app, 'kimallus-web', {
   webDistPath: join(import.meta.dirname, '../../web/dist'),
   domainName: 'kimallus.gerlitek.fi',
   // From `terraform output certificate_arn`. Without it the stack has no custom domain.
-  certificateArn: process.env.CERTIFICATE_ARN,
+  certificateArn: process.env.CERTIFICATE_ARN || undefined,
   // From `terraform output web_acl_arn`: rate limits, required by the CloudFront Free plan.
-  webAclArn: process.env.WEB_ACL_ARN,
+  webAclArn: process.env.WEB_ACL_ARN || undefined,
 });
 
 // Costs show per project in Cost Explorer.
