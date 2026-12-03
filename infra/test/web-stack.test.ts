@@ -77,8 +77,15 @@ describe('web stack', () => {
     template.hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: { Aliases: Match.absent() },
     });
+    template.hasResourceProperties('AWS::CloudFront::Function', {
+      FunctionCode: Match.stringLikeRegexp("CANONICAL_HOST = ''"),
+    });
     const arn = 'arn:aws:acm:us-east-1:111111111111:certificate/abc';
-    synth(arn).hasResourceProperties('AWS::CloudFront::Distribution', {
+    const withDomain = synth(arn);
+    withDomain.hasResourceProperties('AWS::CloudFront::Function', {
+      FunctionCode: Match.stringLikeRegexp("CANONICAL_HOST = 'game.example.com'"),
+    });
+    withDomain.hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: {
         Aliases: ['game.example.com'],
         ViewerCertificate: { AcmCertificateArn: arn, MinimumProtocolVersion: 'TLSv1.2_2021' },
@@ -88,8 +95,11 @@ describe('web stack', () => {
 });
 
 // CloudFront Functions are plain scripts without exports: load the handler from the file.
-function edgeHandler(file: string): (event: any) => any {
-  const code = readFileSync(join(import.meta.dirname, '../functions', file), 'utf8');
+function edgeHandler(file: string, canonicalHost = ''): (event: any) => any {
+  const code = readFileSync(join(import.meta.dirname, '../functions', file), 'utf8').replace(
+    "var CANONICAL_HOST = ''",
+    `var CANONICAL_HOST = '${canonicalHost}'`,
+  );
   return new Function(`${code}; return handler;`)();
 }
 
@@ -106,6 +116,17 @@ describe('edge functions', () => {
     const response = rewrite({ request: { uri: '/tilastot' } });
     expect(response.statusCode).toBe(301);
     expect(response.headers.location.value).toBe('/tilastot/');
+  });
+
+  it('sends other addresses to the custom domain when it is in use', () => {
+    const withDomain = edgeHandler('index-rewrite.js', 'game.example.com');
+    const request = (host: string) => ({ request: { uri: '/tilastot/', headers: { host: { value: host } } } });
+
+    const response = withDomain(request('d111.cloudfront.net'));
+    expect(response.statusCode).toBe(301);
+    expect(response.headers.location.value).toBe('https://game.example.com/tilastot/');
+
+    expect(withDomain(request('game.example.com')).uri).toBe('/tilastot/index.html');
   });
 
   it('adds the security headers', () => {

@@ -1,5 +1,6 @@
 // The game's static front: a private S3 bucket behind CloudFront.
 // Everything is in eu-north-1 except CloudFront itself, which is global.
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CfnOutput, PermissionsBoundary, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
@@ -38,9 +39,15 @@ export class WebStack extends Stack {
 
     // CloudFront Functions instead of a response headers policy and S3 website
     // hosting: they work with a private bucket and on every CloudFront pricing plan.
-    const edgeFunction = (name: string, file: string) =>
+    // A function cannot read settings, so the custom domain is written into its code.
+    const edgeFunction = (name: string, file: string, canonicalHost = '') =>
       new cloudfront.Function(this, name, {
-        code: cloudfront.FunctionCode.fromFile({ filePath: join(functionsDir, file) }),
+        code: cloudfront.FunctionCode.fromInline(
+          readFileSync(join(functionsDir, file), 'utf8').replace(
+            "var CANONICAL_HOST = ''",
+            `var CANONICAL_HOST = '${canonicalHost}'`,
+          ),
+        ),
         runtime: cloudfront.FunctionRuntime.JS_2_0,
       });
 
@@ -65,7 +72,8 @@ export class WebStack extends Stack {
         functionAssociations: [
           {
             eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
-            function: edgeFunction('IndexRewrite', 'index-rewrite.js'),
+            // The redirect to the custom domain is on only when the domain is in use.
+            function: edgeFunction('IndexRewrite', 'index-rewrite.js', certificate ? props.domainName : ''),
           },
           {
             eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE,
