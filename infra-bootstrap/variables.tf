@@ -46,6 +46,12 @@ variable "other_account_ids" {
   }
 }
 
+variable "domain_name" {
+  description = "The game's domain. DNS is at the web host (CNAME), not Route 53."
+  type        = string
+  default     = "kimallus.gerlitek.fi"
+}
+
 variable "github_repo" {
   description = "GitHub repository (owner/name) whose production environment may assume the deploy role."
   type        = string

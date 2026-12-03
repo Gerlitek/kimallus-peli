@@ -3,13 +3,12 @@
 Tick the items as the work goes on. Costs: `costs.md`.
 
 ## 0. Before anything else
-- [ ] MFA on the root user; root is not used for daily work
-- [ ] Own user for daily work (IAM Identity Center or IAM)
-- [ ] Budgets: alerts at 2, 4 and 6 USD (actual spend)
-- [ ] Organization budget in the management account: 1 USD for the other accounts
+- [x] MFA on the root user (management account, passkey); root is not used for daily work
+- [x] Own access for daily work: AWS Builder ID sign-in to the member account `kimallus` (`aws login --profile kimallus`), no IAM users
+- [x] Budgets: alerts at 2, 4 and 6 USD (actual spend)
+- [x] Organization budget in the management account: 1 USD for the other accounts
 - [ ] Cost Anomaly Detection on (new accounts have a default monitor: check it)
-- [ ] Calendar reminder: the Free plan ends (6 months after the account was created). Upgrade to the Paid plan in time, otherwise the account is closed.
-- [ ] Upgrade date: ______
+- [x] Upgraded to the Paid plan and advanced features activated (2026-12-01). The account is now in an AWS Organization; the spend limit is gone, so the kill switch carries the cost cap.
 
 ## 1. Region and structure
 - [x] Region chosen: `eu-north-1` (Stockholm)
@@ -18,14 +17,14 @@ Tick the items as the work goes on. Costs: `costs.md`.
 - [x] Domain: `kimallus.gerlitek.fi` with a CNAME at the current DNS provider, no Route 53 (a hosted zone costs 0.50 USD/month)
 
 ## 2. Terraform, CDK and deployment
-- [ ] Terraform baseline (`infra-bootstrap/`): state bucket, budget, OIDC; `terraform plan` reviewed before `apply`
-- [ ] State moved to S3 (`-migrate-state`), no `*.tfstate` files in the repo
-- [ ] `cdk bootstrap` done (check that it creates no costs)
-- [ ] GitHub Actions OIDC, IAM role limited to this repo's `production` environment
+- [x] Terraform baseline (`infra-bootstrap/`): state bucket, budget, OIDC; `terraform plan` reviewed before `apply` (2026-12-03)
+- [x] State moved to S3 (`-migrate-state`), no `*.tfstate` files in the repo
+- [ ] `cdk bootstrap` done with `--cloudformation-execution-policies` (the limited policy from Terraform, not `AdministratorAccess`)
+- [x] GitHub Actions OIDC, IAM role limited to this repo's `production` environment; role ARN in the environment variable `AWS_DEPLOY_ROLE_ARN`
 - [x] GitHub environment `production`: owner approval required, `main` branch only
 - [x] `main` protected from force pushes and deletion (repository ruleset)
-- [ ] The deploy role can only assume CDK's `cdk-*` roles
-- [ ] No permanent `AdministratorAccess` for the deploy role
+- [x] The deploy role can only assume CDK's `cdk-*` roles
+- [x] No permanent `AdministratorAccess` for the deploy role
 - [ ] `cdk diff` before every deploy
 - [ ] Trial stacks removed (`cdk destroy`)
 - [ ] CDK stack tests (`assertions`) and Lambda tests (Vitest)
@@ -92,3 +91,6 @@ Tick the items as the work goes on. Costs: `costs.md`.
 | 2026-11-27 | Cost Anomaly Detection checked by hand, not in Terraform | AWS creates a default monitor; a second one would duplicate it |
 | 2026-12-03 | Everything for the game in the member account `kimallus`, not in the management account | the management account only runs the organization and billing; SCPs apply to member accounts only |
 | 2026-12-03 | A second budget in the management account: 1 USD for the accounts that should cost nothing | catches costs outside the game's account without repeating its alerts |
+| 2026-12-03 | Region SCP kept as AWS made it; the CloudFront certificate in Terraform (`us-east-1`) | the SCP denies CloudFormation in `us-east-1`; ACM's own API is allowed |
+| 2026-12-03 | CDK deploys with a limited policy and a permissions boundary, not `AdministratorAccess` | the CI role reaches CloudFormation's rights, so those rights are the real limit |
+| 2026-12-03 | Kill switch design chosen after trying the CloudFront Free plan on the real distribution | with the Free plan CloudFront cannot add cost, and the switch only watches Lambda |

@@ -48,3 +48,20 @@ provider "aws" {
 }
 
 data "aws_caller_identity" "current" {}
+
+# Workload account in us-east-1: only the CloudFront certificate (certificate.tf).
+# CloudFront needs its certificate in us-east-1, and the organization's region SCP
+# denies CloudFormation there, so CDK cannot create it.
+provider "aws" {
+  alias               = "us_east_1"
+  region              = "us-east-1"
+  profile             = var.profile
+  allowed_account_ids = [var.account_id]
+
+  default_tags {
+    tags = {
+      project    = "kimallus"
+      managed-by = "terraform"
+    }
+  }
+}

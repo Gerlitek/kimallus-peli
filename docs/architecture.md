@@ -212,7 +212,7 @@ Events hold no personal data: a session id, the event type, the time and game va
 
 ## 5. Infrastructure as code (Terraform and CDK)
 
-Status: the Terraform code is in the repo and validated in CI (`bootstrap.yml`), not applied yet. The CDK app is planned.
+Status: the Terraform baseline is applied (2026-12-03), state in S3. The CDK app is in progress.
 
 Two tools, each with its own job. The same resource is never in both.
 
@@ -235,7 +235,9 @@ infra-bootstrap/
   state.tf         state bucket: versioning, SSE-S3 encryption, Block Public Access
   budget.tf        budget 6 USD/month, alerts at 2, 4 and 6 USD (actual spend)
   org-budget.tf    management account: 1 USD alert for the accounts that should cost nothing
+  certificate.tf   ACM certificate for CloudFront in us-east-1
   github-oidc.tf   OIDC provider and deploy role
+  cdk-permissions.tf  what a CDK deploy may do, and the boundary for the roles it creates
   variables.tf     region, profiles, account IDs, repo, alert email
   outputs.tf       deploy role ARN (for a GitHub variable), state bucket name
   *.example        templates for terraform.tfvars and backend.hcl
@@ -247,6 +249,8 @@ infra-bootstrap/
 - State in S3, locked with S3's own lock file (`use_lockfile`), no DynamoDB table. The first run uses local state, then `terraform init -migrate-state` moves it to the bucket.
 - The backend bucket name is in `backend.hcl` and the variables in `terraform.tfvars`; neither is in the repo. `.terraform.lock.hcl` is in the repo.
 - The deploy role trusts only this repo's `production` environment. In GitHub, `production` requires the owner's approval and allows only the `main` branch. The role's only permission is to assume CDK's bootstrap roles (`cdk-*`); no direct permissions to resources.
+- One application resource is in Terraform: the CloudFront certificate. CloudFront needs it in `us-east-1`, and the organization's region SCP denies CloudFormation there (section 3), so CDK cannot create it. Terraform calls ACM directly, which the SCP allows. The certificate changes rarely and renews itself; the web stack gets its ARN as input. DNS validation is a CNAME added by hand at the web host.
+- A CDK deploy does not run as administrator. `cdk bootstrap` gets the policy `kimallus-cdk-cfn-exec` instead of the default `AdministratorAccess`: only the services the application uses, S3 and IAM only on resources named after the application's stacks (so not the Terraform state or the deploy role), and every role a deploy creates must carry the permissions boundary `kimallus-app-boundary`. The stacks set that boundary on all their roles. A new stack or service needs a line in `cdk-permissions.tf` first.
 - `cdk bootstrap` (the CDKToolkit stack) stays CDK's own, since CDK expects its structure.
 - The state bucket keeps old versions for 90 days, refuses non-TLS access and has `prevent_destroy`.
 - Cost Anomaly Detection is not in Terraform: AWS creates a default monitor for new accounts, which is checked by hand.
@@ -274,11 +278,11 @@ Then `terraform output deploy_role_arn` goes to the GitHub environment `producti
 infra/
   bin/app.ts
   lib/
-    cert-stack.ts         ACM certificate in us-east-1               (only for a custom domain)
-    web-stack.ts          S3, CloudFront, OAC, kill switch
+    web-stack.ts          S3, CloudFront, OAC, upload of the build
     api-stack.ts          Lambda, Function URL, DynamoDB, raw bucket
     jobs-stack.ts         EventBridge Scheduler, curate Lambda
-  test/                   stack tests (aws-cdk-lib/assertions)
+  functions/              CloudFront Functions: index pages for folders, security headers
+  test/                   stack and function tests (aws-cdk-lib/assertions, Vitest)
 ```
 
 - Account ID and region from environment variables, never in code. `cdk.context.json` is not in the repo.

@@ -1,0 +1,111 @@
+// The game's static front: a private S3 bucket behind CloudFront.
+// Everything is in eu-north-1 except CloudFront itself, which is global.
+import { join } from 'node:path';
+import { CfnOutput, PermissionsBoundary, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
+import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
+import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
+import type { Construct } from 'constructs';
+
+export interface WebStackProps extends StackProps {
+  /** The built front (web/dist). */
+  webDistPath: string;
+  /** Custom domain. Used only together with certificateArn. */
+  domainName: string;
+  /** ACM certificate in us-east-1, created in Terraform. */
+  certificateArn?: string;
+}
+
+const functionsDir = join(import.meta.dirname, '../functions');
+
+export class WebStack extends Stack {
+  constructor(scope: Construct, id: string, props: WebStackProps) {
+    // Every role in the stack gets the boundary from Terraform (cdk-permissions.tf).
+    // Without it the deploy is refused: CloudFormation may only create bounded roles.
+    super(scope, id, { ...props, permissionsBoundary: PermissionsBoundary.fromName('kimallus-app-boundary') });
+
+    // Private bucket: only CloudFront can read it (OAC). The content is a build
+    // output, so the bucket goes away with the stack (empty it first).
+    const bucket = new s3.Bucket(this, 'SiteBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    // CloudFront Functions instead of a response headers policy and S3 website
+    // hosting: they work with a private bucket and on every CloudFront pricing plan.
+    const edgeFunction = (name: string, file: string) =>
+      new cloudfront.Function(this, name, {
+        code: cloudfront.FunctionCode.fromFile({ filePath: join(functionsDir, file) }),
+        runtime: cloudfront.FunctionRuntime.JS_2_0,
+      });
+
+    const certificate = props.certificateArn
+      ? acm.Certificate.fromCertificateArn(this, 'Certificate', props.certificateArn)
+      : undefined;
+
+    // No access logs: they would store IP addresses.
+    const distribution = new cloudfront.Distribution(this, 'Distribution', {
+      comment: 'kimallus web',
+      defaultRootObject: 'index.html',
+      domainNames: certificate ? [props.domainName] : undefined,
+      certificate,
+      minimumProtocolVersion: certificate && cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
+      httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_100, // Europe and North America, the cheapest class
+      defaultBehavior: {
+        origin: S3BucketOrigin.withOriginAccessControl(bucket),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        // Cache key without query strings, headers or cookies.
+        cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+        functionAssociations: [
+          {
+            eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+            function: edgeFunction('IndexRewrite', 'index-rewrite.js'),
+          },
+          {
+            eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE,
+            function: edgeFunction('SecurityHeaders', 'security-headers.js'),
+          },
+        ],
+      },
+    });
+
+    // Upload the build. BucketDeployment runs a Lambda during the deploy only.
+    const deployLogs = new logs.LogGroup(this, 'DeployLogs', {
+      retention: logs.RetentionDays.ONE_WEEK,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    const source = s3deploy.Source.asset(props.webDistPath);
+
+    // File names in assets/ contain a hash of their content: cache for a year.
+    const assets = new s3deploy.BucketDeployment(this, 'DeployAssets', {
+      sources: [source],
+      destinationBucket: bucket,
+      exclude: ['*'],
+      include: ['assets/*'],
+      cacheControl: [s3deploy.CacheControl.fromString('public, max-age=31536000, immutable')],
+      logGroup: deployLogs,
+    });
+
+    // Pages are always revalidated, so a new version shows up at once.
+    // They go in after the assets they point to.
+    const pages = new s3deploy.BucketDeployment(this, 'DeployPages', {
+      sources: [source],
+      destinationBucket: bucket,
+      exclude: ['assets/*', '.htaccess'],
+      cacheControl: [s3deploy.CacheControl.noCache()],
+      distribution,
+      distributionPaths: ['/*'],
+      logGroup: deployLogs,
+    });
+    pages.node.addDependency(assets);
+
+    new CfnOutput(this, 'DistributionDomainName', { value: distribution.distributionDomainName });
+    new CfnOutput(this, 'DistributionId', { value: distribution.distributionId });
+  }
+}
