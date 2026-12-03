@@ -60,19 +60,15 @@ resource "aws_wafv2_web_acl" "site" {
         evaluation_window_sec = 300
         aggregate_key_type    = "CONSTANT" # one counter for all requests
 
-        # CONSTANT needs a scope: every path starts with "/".
+        # CONSTANT needs a scope. The Free plan allows only a few statement types
+        # (no byte match), so the scope is "every country except Antarctica":
+        # in practice all requests, and nobody is blocked by country.
         scope_down_statement {
-          byte_match_statement {
-            search_string         = "/"
-            positional_constraint = "STARTS_WITH"
-
-            field_to_match {
-              uri_path {}
-            }
-
-            text_transformation {
-              priority = 0
-              type     = "NONE"
+          not_statement {
+            statement {
+              geo_match_statement {
+                country_codes = ["AQ"]
+              }
             }
           }
         }

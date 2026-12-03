@@ -181,8 +181,8 @@ One Lambda (Node.js, TypeScript), bundled with CDK's `NodejsFunction` (esbuild).
 ### Cost guards in three layers (decided 2026-12-03)
 The aim is that costs cannot build up in the first place, and that nobody has to react.
 
-1. **CloudFront flat-rate Free plan.** No overage charges, so CloudFront itself cannot add cost. Subscribed once with `aws pricing-plan-manager`; needs one line in the organization's region SCP. Status: being tried.
-2. **WAF rate limits** (`infra-bootstrap/waf.tf`, included in the plan). One limit per IP address and one for all requests together cap how much traffic reaches S3 and Lambda. They block and release by themselves.
+1. **CloudFront flat-rate Free plan.** No overage charges, so CloudFront itself cannot add cost. Active since 2026-12-03. The subscription is the one resource outside the code: made once in the CloudFront console (or with `aws pricing-plan-manager`), which needed one line in the organization's region SCP (`pricingplanmanager:*`). The plan ties the distribution and the web ACL together: the web ACL cannot be detached while the plan is on.
+2. **WAF rate limits** (`infra-bootstrap/waf.tf`, included in the plan). One limit per IP address and one for all requests together cap how much traffic reaches S3 and Lambda. They block and release by themselves. Tested 2026-12-03: 750 requests from one address were blocked (403) about half a minute after the limit was passed. The Free plan allows only some WAF statement types (no byte match), which is why the limit for all requests is scoped with a country match.
 3. **Lambda guards and the kill switch**, with the API stack: reserved concurrency, daily caps, and an alarm in `eu-north-1` that turns the API off.
 
 Fallback if the Free plan cannot be used: pay-as-you-go with a scheduled Lambda in `eu-north-1` that reads the CloudFront request count and disables the distribution.
