@@ -66,7 +66,9 @@ export class WebStack extends Stack {
       webAclId: props.webAclArn,
       minimumProtocolVersion: certificate && cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
-      priceClass: cloudfront.PriceClass.PRICE_CLASS_100, // Europe and North America, the cheapest class
+      // The flat-rate plan serves from every edge location and sets this itself.
+      // The code says the same, so a deploy never tries to change it back.
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_ALL,
       defaultBehavior: {
         origin: S3BucketOrigin.withOriginAccessControl(bucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,

@@ -7,7 +7,7 @@ Tick the items as the work goes on. Costs: `costs.md`.
 - [x] Own access for daily work: AWS Builder ID sign-in to the member account `kimallus` (`aws login --profile kimallus`), no IAM users
 - [x] Budgets: alerts at 2, 4 and 6 USD (actual spend)
 - [x] Organization budget in the management account: 1 USD for the other accounts
-- [ ] Cost Anomaly Detection on (new accounts have a default monitor: check it)
+- [x] Cost Anomaly Detection on: the default services monitor and its daily mail are in the management account, which sees every member account's costs (checked 2026-12-03)
 - [x] Upgraded to the Paid plan and advanced features activated (2026-12-01). The account is now in an AWS Organization; the spend limit is gone, so the kill switch carries the cost cap.
 
 ## 1. Region and structure
@@ -20,18 +20,22 @@ Tick the items as the work goes on. Costs: `costs.md`.
 - [x] Terraform baseline (`infra-bootstrap/`): state bucket, budget, OIDC; `terraform plan` reviewed before `apply` (2026-12-03)
 - [x] State moved to S3 (`-migrate-state`), no `*.tfstate` files in the repo
 - [x] `cdk bootstrap` done with `--cloudformation-execution-policies` (the limited policy from Terraform, not `AdministratorAccess`)
-- [x] GitHub Actions OIDC, IAM role limited to this repo's `production` environment; role ARN in the environment variable `AWS_DEPLOY_ROLE_ARN`
+- [x] GitHub Actions OIDC, IAM role limited to this repo's `production` environment; role ARN in the environment secret `AWS_DEPLOY_ROLE_ARN`
 - [x] GitHub environment `production`: owner approval required, `main` branch only
 - [x] `main` protected from force pushes and deletion (repository ruleset)
-- [x] The deploy role can only assume CDK's `cdk-*` roles
+- [x] The deploy role can only assume CDK's bootstrap roles
+- [ ] Narrowed to the two roles a deploy needs (deploy and file publishing), not the lookup role with `ReadOnlyAccess`: `terraform apply`
 - [x] No permanent `AdministratorAccess` for the deploy role
-- [x] `cdk diff` before every deploy (a step in `infra.yml`)
+- [x] `cdk diff` before every deploy (`infra.yml`: its own job, approved separately from the deploy)
 - [ ] Trial stacks removed (`cdk destroy`)
 - [ ] CDK stack tests (`assertions`) and Lambda tests (Vitest)
 
 ## 3. Security (the code is public)
 - [ ] No keys, no account ID and no `cdk.context.json` in the repo
 - [ ] S3 Block Public Access on, delivery through CloudFront (OAC)
+- [ ] S3 Block Public Access for the whole account (`infra-bootstrap/account.tf`): `terraform apply`
+- [x] Dependabot alerts on; pull requests from outside contributors wait for approval before their workflows run
+- [ ] When the certificate is issued: `CERTIFICATE_ARN` as an environment secret, and a `test -n` guard for it next to the web ACL's in `infra.yml` (a deploy without it would remove the domain)
 - [ ] No CORS: the API is served under the game's own origin through CloudFront
 - [ ] Lambda reserved concurrency (5) and daily request caps
 - [x] Input validation on the server (size, fields, name indexes, plausible score)
@@ -95,4 +99,5 @@ Tick the items as the work goes on. Costs: `costs.md`.
 | 2026-12-03 | Region SCP kept as AWS made it; the CloudFront certificate in Terraform (`us-east-1`) | the SCP denies CloudFormation in `us-east-1`; ACM's own API is allowed |
 | 2026-12-03 | CDK deploys with a limited policy and a permissions boundary, not `AdministratorAccess` | the CI role reaches CloudFormation's rights, so those rights are the real limit |
 | 2026-12-03 | Kill switch design chosen after trying the CloudFront Free plan on the real distribution | with the Free plan CloudFront cannot add cost, and the switch only watches Lambda |
+| 2026-12-03 | Deploy approved in two steps; the GitHub role cannot assume CDK's lookup role | the diff is read before anything changes; the lookup role can read the whole account, the Terraform state included |
 | 2026-12-03 | Cost guards in three layers: CloudFront Free plan, WAF rate limits, Lambda guards with a kill switch | costs are prevented by design first; shutting the site down is the last resort |

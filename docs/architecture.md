@@ -190,7 +190,7 @@ Fallback if the Free plan cannot be used: pay-as-you-go with a scheduled Lambda 
 ### Kill switch (planned, with the API stack)
 The site must be safe to leave online without anyone watching for cost mail.
 
-- A CloudWatch alarm on the CloudFront request count triggers a small Lambda that disables the distribution. The budget alert is a slower second trigger, since billing data arrives hours late.
+- With the Free plan CloudFront cannot add cost, so the switch watches Lambda: a CloudWatch alarm in `eu-north-1` triggers a small Lambda that turns the API off. The budget alert is a slower second trigger, since billing data arrives hours late. The points below describe the earlier design, a shutdown of the whole distribution, and are settled when the switch is built.
 - A full shutdown: visitors see CloudFront's error page, and the site stays off until the owner turns it back on. A "paused" page would keep serving, and billing, requests.
 - The switch mails the owner itself through SNS: what was turned off, which limit was passed and how to turn it back on.
 - Tested once on purpose before it is relied on.
@@ -199,7 +199,7 @@ The site must be safe to leave online without anyone watching for cost mail.
 
 Open question, found 2026-12-03: the organization has an AWS-provided region restriction SCP on its root. It allows `eu-north-1` fully, but in `us-east-1` only global services (ACM, CloudFront, IAM, Budgets, CloudWatch reads). From the `kimallus` account, CloudFormation, Lambda, SNS and `cloudwatch:PutMetricAlarm` are denied in `us-east-1`. That blocks a CDK certificate stack and the alarm design above. To decide before the web stack: work within the SCP, or change it from the management account.
 
-Open question: the CloudFront flat-rate Free plan (0 USD, no overage charges). Is it available to this account type, and does it accept a Lambda Function URL origin? The kill switch is built either way.
+Open question: does the Free plan accept a Lambda Function URL origin? The plan itself is active (above). The kill switch is built either way.
 
 ## 4. Data
 
@@ -258,12 +258,14 @@ infra-bootstrap/
 - Two providers, one per account, each with its CLI profile and `allowed_account_ids`, so a plan against the wrong account stops before it runs. Account IDs are in `terraform.tfvars`, not in the repo.
 - State in S3, locked with S3's own lock file (`use_lockfile`), no DynamoDB table. The first run uses local state, then `terraform init -migrate-state` moves it to the bucket.
 - The backend bucket name is in `backend.hcl` and the variables in `terraform.tfvars`; neither is in the repo. `.terraform.lock.hcl` is in the repo.
-- The deploy role trusts only this repo's `production` environment. The condition matches GitHub's subject with the immutable owner and repository IDs (`repo:<owner>@<id>/<name>@<id>:environment:production`), so a renamed or re-registered name cannot take over the trust. In GitHub, `production` requires the owner's approval and allows only the `main` branch. The role's only permission is to assume CDK's bootstrap roles (`cdk-*`); no direct permissions to resources.
+- The deploy role trusts only this repo's `production` environment. The condition matches GitHub's subject with the immutable owner and repository IDs (`repo:<owner>@<id>/<name>@<id>:environment:production`), so a renamed or re-registered name cannot take over the trust. In GitHub, `production` requires the owner's approval and allows only the `main` branch. The role's only permission is to assume two of CDK's bootstrap roles, the deploy role and the file publishing role; no direct permissions to resources. It cannot assume the lookup role, which has `ReadOnlyAccess` to the whole account (the Terraform state included): the stacks name the deploy role as their lookup role, so `cdk diff` reads through it.
+- A deploy is approved twice in `production`: first the job that prints `cdk diff`, then the job that deploys the same commit.
+- S3 Block Public Access is on for the whole account, on top of each bucket's own.
 - One application resource is in Terraform: the CloudFront certificate. CloudFront needs it in `us-east-1`, and the organization's region SCP denies CloudFormation there (section 3), so CDK cannot create it. Terraform calls ACM directly, which the SCP allows. The certificate changes rarely and renews itself; the web stack gets its ARN as input. DNS validation is a CNAME added by hand at the web host.
 - A CDK deploy does not run as administrator. `cdk bootstrap` gets the policy `kimallus-cdk-cfn-exec` instead of the default `AdministratorAccess`: only the services the application uses, S3 and IAM only on resources named after the application's stacks (so not the Terraform state or the deploy role), and every role a deploy creates must carry the permissions boundary `kimallus-app-boundary`. The stacks set that boundary on all their roles. A new stack or service needs a line in `cdk-permissions.tf` first.
 - `cdk bootstrap` (the CDKToolkit stack) stays CDK's own, since CDK expects its structure.
 - The state bucket keeps old versions for 90 days, refuses non-TLS access and has `prevent_destroy`.
-- Cost Anomaly Detection is not in Terraform: AWS creates a default monitor for new accounts, which is checked by hand.
+- Cost Anomaly Detection is not in Terraform: AWS created a default services monitor with a daily mail in the management account, which covers the member accounts. Checked by hand.
 
 First run, by the owner:
 

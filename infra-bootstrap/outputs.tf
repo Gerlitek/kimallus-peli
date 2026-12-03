@@ -1,6 +1,6 @@
-# Printed locally only. The role ARN goes to a GitHub environment variable, not the repo.
+# Printed locally only. The ARNs go to secrets of the GitHub environment production, not the repo.
 output "deploy_role_arn" {
-  description = "Set as the variable AWS_DEPLOY_ROLE_ARN in the GitHub environment production."
+  description = "Set as the secret AWS_DEPLOY_ROLE_ARN in the GitHub environment production."
   value       = aws_iam_role.deploy.arn
 }
 
