@@ -70,6 +70,12 @@ data "aws_iam_policy_document" "cdk_cfn_exec" {
   }
 
   statement {
+    sid       = "AttachWebAcl" # the web ACL itself is in Terraform (waf.tf)
+    actions   = ["wafv2:GetWebACL"]
+    resources = [aws_wafv2_web_acl.site.arn]
+  }
+
+  statement {
     sid       = "AppBucketsOnly"
     actions   = ["s3:*"]
     resources = local.app_bucket_arns

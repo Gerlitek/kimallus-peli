@@ -27,3 +27,8 @@ output "cdk_cfn_exec_policy_arn" {
   description = "For `cdk bootstrap --cloudformation-execution-policies`."
   value       = aws_iam_policy.cdk_cfn_exec.arn
 }
+
+output "web_acl_arn" {
+  description = "WAF web ACL for the distribution. Input for the CDK web stack and the Free plan subscription."
+  value       = aws_wafv2_web_acl.site.arn
+}

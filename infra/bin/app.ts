@@ -13,6 +13,8 @@ new WebStack(app, 'kimallus-web', {
   domainName: 'kimallus.gerlitek.fi',
   // From `terraform output certificate_arn`. Without it the stack has no custom domain.
   certificateArn: process.env.CERTIFICATE_ARN,
+  // From `terraform output web_acl_arn`: rate limits, required by the CloudFront Free plan.
+  webAclArn: process.env.WEB_ACL_ARN,
 });
 
 // Costs show per project in Cost Explorer.
