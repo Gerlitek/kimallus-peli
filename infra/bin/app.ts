@@ -1,0 +1,20 @@
+// CDK app for Kimallus. The account baseline (budget, OIDC role, certificate)
+// is in Terraform (infra-bootstrap/); this app holds the application.
+import { join } from 'node:path';
+import { App, Tags } from 'aws-cdk-lib';
+import { WebStack } from '../lib/web-stack';
+
+const app = new App();
+
+new WebStack(app, 'kimallus-web', {
+  // The account comes from the credentials in use, never from code.
+  env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: 'eu-north-1' },
+  webDistPath: join(import.meta.dirname, '../../web/dist'),
+  domainName: 'kimallus.gerlitek.fi',
+  // From `terraform output certificate_arn`. Without it the stack has no custom domain.
+  certificateArn: process.env.CERTIFICATE_ARN,
+});
+
+// Costs show per project in Cost Explorer.
+Tags.of(app).add('project', 'kimallus');
+Tags.of(app).add('managed-by', 'cdk');

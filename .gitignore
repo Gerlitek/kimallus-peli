@@ -28,5 +28,7 @@ kimallus_deploy*
 *.tfstate.*
 *.tfvars
 backend.hcl
+tfplan
+*.tfplan
 crash.log
 *_override.tf
