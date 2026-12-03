@@ -17,8 +17,27 @@ terraform {
   backend "s3" {}
 }
 
+# Workload account (kimallus): state bucket, account budget, OIDC role.
+# allowed_account_ids stops a plan or apply against the wrong account.
 provider "aws" {
-  region = var.region
+  region              = var.region
+  profile             = var.profile
+  allowed_account_ids = [var.account_id]
+
+  default_tags {
+    tags = {
+      project    = "kimallus"
+      managed-by = "terraform"
+    }
+  }
+}
+
+# Management account: only the organization-wide budget (org-budget.tf).
+provider "aws" {
+  alias               = "management"
+  region              = var.region
+  profile             = var.management_profile
+  allowed_account_ids = [var.management_account_id]
 
   default_tags {
     tags = {
