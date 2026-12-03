@@ -50,10 +50,10 @@ describe('web stack', () => {
     });
   });
 
-  it('serves HTTPS only, in the cheapest price class, without access logs', () => {
+  it('serves HTTPS only, in the price class of the flat-rate plan, without access logs', () => {
     template.hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: {
-        PriceClass: 'PriceClass_100',
+        PriceClass: 'PriceClass_All',
         Logging: Match.absent(),
         DefaultCacheBehavior: { ViewerProtocolPolicy: 'redirect-to-https' },
       },
@@ -124,6 +124,12 @@ describe('edge functions', () => {
     const response = rewrite({ request: { uri: '/tilastot' } });
     expect(response.statusCode).toBe(301);
     expect(response.headers.location.value).toBe('/tilastot/');
+  });
+
+  it('never redirects to another site', () => {
+    for (const uri of ['//other.example/x', '///other.example/x', '/\\other.example/x']) {
+      expect(rewrite({ request: { uri } }).headers.location.value).toBe('/other.example/x/');
+    }
   });
 
   it('sends other addresses to the custom domain when it is in use', () => {

@@ -8,7 +8,7 @@
 ## Architecture (serverless)
 | Part | Service | Cost |
 |---|---|---|
-| Game delivery | S3 + CloudFront | CloudFront always free (1 TB, 10 million requests). S3 cents. |
+| Game delivery | S3 + CloudFront | CloudFront flat-rate Free plan: 0 USD, no overage charges. S3 cents. |
 | API | Lambda + Function URL behind CloudFront | Lambda 1 million requests/month free; Function URL free |
 | Scores | DynamoDB, provisioned Standard (5 WCU / 5 RCU for the table and the index) | Within the always-free 25 WCU / 25 RCU |
 | Events | S3, deleted after 30 days | Cents |
@@ -38,8 +38,8 @@
 
 ## Guards
 - Lambda reserved concurrency (5).
-- Daily request caps in the API (DynamoDB counter, 429 above the cap). They protect the database, not the request charges of CloudFront and Lambda.
-- Kill switch for the request charges: an alarm on the request count disables the CloudFront distribution without anyone watching the mail. The switch mails the owner; the site stays off until turned back on. Planned, not built yet.
+- Daily request caps in the API (DynamoDB counter, 429 above the cap). They protect the database, not the request charges of Lambda.
+- Kill switch for the API: with the Free plan CloudFront cannot add cost, so the switch watches Lambda only and turns the API off without anyone watching the mail. The switch mails the owner. Planned with the API stack, not built yet.
 - CloudFront flat-rate Free plan (0 USD, no overage charges), active. Its included WAF web ACL carries rate limits that cap the traffic reaching S3 and Lambda.
 - No CloudFront access logs.
 - Small DynamoDB capacity works as a ceiling.

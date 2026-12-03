@@ -43,13 +43,18 @@ resource "aws_iam_role" "deploy" {
   max_session_duration = 3600
 }
 
-# The role has no direct permissions to resources. It may only assume the roles
-# that `cdk bootstrap` creates (default qualifier hnb659fds); CloudFormation does
-# the actual changes with them.
+# The role has no direct permissions to resources. It may only assume the two roles
+# of `cdk bootstrap` (default qualifier hnb659fds) that a deploy needs: one uploads
+# the files, the other starts CloudFormation, which does the actual changes.
+# Not the lookup role: it has ReadOnlyAccess to the whole account, the Terraform
+# state included. The stacks read through the deploy role instead (infra/bin/app.ts).
 data "aws_iam_policy_document" "deploy_assume_cdk" {
   statement {
-    actions   = ["sts:AssumeRole"]
-    resources = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/cdk-hnb659fds-*"]
+    actions = ["sts:AssumeRole"]
+    resources = [
+      for r in ["deploy-role", "file-publishing-role"] :
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/cdk-hnb659fds-${r}-${data.aws_caller_identity.current.account_id}-${var.region}"
+    ]
   }
 }
 

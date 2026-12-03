@@ -1,6 +1,9 @@
 // CloudFront Function (viewer response). Only this site's own files may run:
 // no third-party scripts, fonts or trackers. Same headers as on the web host.
 // HSTS is left out until the certificate has renewed once without trouble.
+// Error responses (403 for a missing file) do not get these: CloudFront skips this
+// function for them. A custom response headers policy would cover them but needs a
+// higher pricing plan, and the managed one on the Free plan adds a one-year HSTS.
 function handler(event) {
   var headers = event.response.headers;
 

@@ -27,8 +27,10 @@ function handler(event) {
   }
 
   // /tilastot -> /tilastot/ so relative links on the page work.
+  // Slashes at the start are made one: a browser reads "Location: //other.site/" as
+  // another site, so the game's address could be used to send people elsewhere.
   if (!uri.split('/').pop().includes('.')) {
-    return redirect(uri + '/');
+    return redirect(uri.replace(/^[/\\]+/, '/') + '/');
   }
 
   return request;
