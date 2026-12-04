@@ -38,6 +38,14 @@ flowchart TB
 
 Solid lines are live, dashed lines are in development. The application runs in `eu-north-1`; the certificate and the web ACL are in `us-east-1`, where CloudFront needs them. Details and reasons: `docs/architecture.md`.
 
+## Design choices
+
+- **Two IaC tools with a clear boundary.** Terraform holds the account baseline: budgets, the GitHub OIDC role, Terraform state, the CloudFront certificate and the web ACL. CDK holds the application. A resource is never in both, and CI cannot change its own permissions.
+- **No stored keys.** GitHub Actions signs in to AWS with OIDC, trusted only for this repository's `production` environment. A deploy is approved twice: first the `cdk diff`, then the deploy.
+- **CloudFormation without admin rights.** CDK deploys with a limited execution policy, and every role a deploy creates carries a permissions boundary.
+- **Costs capped by design, in three layers.** CloudFront's flat-rate plan has no overage charges, and WAF rate limits cap the traffic that reaches the origins. The API adds reserved concurrency, daily caps and a kill switch that throttles it to zero without anyone watching (in development).
+- **Privacy from the start.** No IP addresses, cookies, access logs or third-party analytics. Player names are stored as word list indexes, never as free text.
+
 ## Development
 
 ```bash
