@@ -29,9 +29,9 @@ Everything goes through one CloudFront distribution. The front and the API share
 
 The first AWS version is the static front alone (S3 + CloudFront). The API and the nightly job follow.
 
-**Interim hosting before AWS:** the front is published first to Gerlitek's shared web host (Apache), the same way as the sister project (zombie game): GitHub Actions, rsync over SSH, approval in the `production` environment. The game is online without AWS costs. When the web stack (S3 + CloudFront) is ready, the CNAME is pointed to CloudFront and the rsync step is removed. See section 6.
+**Interim hosting before AWS (2026-11-23):** the front was first published to Gerlitek's shared web host with rsync, the same way as the sister project (zombie game), so the game was online without waiting for the AWS work. When the web stack was ready, the address was pointed to CloudFront and the rsync deploy was removed.
 
-**Status (2026-11-27):** the game is live on the interim host. In development: the Terraform baseline, the CDK app and the AWS deployment. The score API runs locally against DynamoDB Local until then. An uptime check watches the live site.
+**Status:** the game is live on S3 and CloudFront, deployed from GitHub Actions. In development: the API stack and the nightly job. The score API runs locally against DynamoDB Local until then. An uptime check watches the live site.
 
 ## 2. Front
 
@@ -261,7 +261,7 @@ infra-bootstrap/
 - The deploy role trusts only this repo's `production` environment. The condition matches GitHub's subject with the immutable owner and repository IDs (`repo:<owner>@<id>/<name>@<id>:environment:production`), so a renamed or re-registered name cannot take over the trust. In GitHub, `production` requires the owner's approval and allows only the `main` branch. The role's only permission is to assume two of CDK's bootstrap roles, the deploy role and the file publishing role; no direct permissions to resources. It cannot assume the lookup role, which has `ReadOnlyAccess` to the whole account (the Terraform state included): the stacks name the deploy role as their lookup role, so `cdk diff` reads through it.
 - A deploy is approved twice in `production`: first the job that prints `cdk diff`, then the job that deploys the same commit.
 - S3 Block Public Access is on for the whole account, on top of each bucket's own.
-- One application resource is in Terraform: the CloudFront certificate. CloudFront needs it in `us-east-1`, and the organization's region SCP denies CloudFormation there (section 3), so CDK cannot create it. Terraform calls ACM directly, which the SCP allows. The certificate changes rarely and renews itself; the web stack gets its ARN as input. DNS validation is a CNAME added by hand at the web host.
+- One application resource is in Terraform: the CloudFront certificate. CloudFront needs it in `us-east-1`, and the organization's region SCP denies CloudFormation there (section 3), so CDK cannot create it. Terraform calls ACM directly, which the SCP allows. The certificate changes rarely and renews itself; the web stack gets its ARN as input. DNS validation is a CNAME added by hand at the DNS provider.
 - A CDK deploy does not run as administrator. `cdk bootstrap` gets the policy `kimallus-cdk-cfn-exec` instead of the default `AdministratorAccess`: only the services the application uses, S3 and IAM only on resources named after the application's stacks (so not the Terraform state or the deploy role), and every role a deploy creates must carry the permissions boundary `kimallus-app-boundary`. The stacks set that boundary on all their roles. A new stack or service needs a line in `cdk-permissions.tf` first.
 - `cdk bootstrap` (the CDKToolkit stack) stays CDK's own, since CDK expects its structure.
 - The state bucket keeps old versions for 90 days, refuses non-TLS access and has `prevent_destroy`.
@@ -305,11 +305,14 @@ infra/
 ### Domain
 `kimallus.gerlitek.fi`. DNS stays with the current provider: a CNAME to CloudFront and ACM DNS validation by hand. No Route 53.
 
+- The zone has a wildcard record (`*.gerlitek.fi`). A record under a name, such as the validation CNAME `_<token>.kimallus`, makes that name exist in the zone, and the wildcard no longer answers for it. So a name needs its own records before anything is added under it. Found the hard way: the game stopped resolving until `kimallus` got explicit A and AAAA records (2026-12-03).
+- The zone has secondary nameservers that copy it on their own schedule (refresh 8 hours). A change is in effect only when every nameserver shows the new serial. Before the switch the TTL was lowered from 2 hours to 5 minutes, so a way back would spread quickly.
+
 ## 6. CI/CD (GitHub Actions)
 
 | Workflow | Steps |
 |---|---|
-| `web.yml` | type check, Vitest, build; when started by hand, approval and rsync to the web host (interim) |
+| `web.yml` | type check, Vitest, build |
 | `monitor.yml` | twice a day: the game and stats pages answer, the certificate has at least 14 days left; a failed run mails the owner |
 | `api.yml` (planned) | lint, test |
 | `infra.yml` | stack tests and `cdk synth` without AWS access; when started by hand on `main`: approval, OIDC sign-in, `cdk diff`, `cdk deploy`. The account ID is masked in the logs. `cdk diff` is not run on pull requests, because the role trusts only the approved `production` environment. |
@@ -325,13 +328,8 @@ Practices from the sister project:
 - The uptime check is a second line only: GitHub pauses scheduled workflows after 60 days without repository activity. The cost guards do not depend on it.
 - Account-level resources (budget, OIDC role, state bucket) are applied by the owner with Terraform after reviewing `terraform plan`.
 
-### Interim: publishing to the web host
-- The front is copied to shared hosting (Apache) with rsync over SSH. `--delete` removes files from old builds.
-- The SSH key is the `production` environment secret `DEPLOY_SSH_KEY`, so only an approved run gets it. The server user name is the variable `DEPLOY_USER`. The key is made for this game only, and on the server it is limited to the game's folder (`command=` restriction and `rrsync` in `authorized_keys`).
-- The server's host key is pinned in the workflow. If it changes, the deploy fails instead of trusting a stranger.
-- Before syncing, the workflow checks that the build has `index.html`, `tilastot/index.html` and `.htaccess`, so an incomplete build never empties the site.
-- `web/public/.htaccess`: HTTPS redirect, no directory listing, a strict CSP (own origin only, no external scripts or fonts), caching: hashed files for a year, pages and JSON always fresh. HSTS is added once the certificate has renewed once without problems.
-- When the API comes, its address is added to the CSP `connect-src`.
+### Earlier: publishing to the web host
+Until the move to CloudFront, an approved run copied the build to shared hosting with rsync over SSH: a key limited to the game's folder (`rrsync`), a pinned host key, and a check that the build was complete before `--delete`. The HTTPS redirect, CSP and caching rules of its `.htaccess` now come from the CloudFront Functions and the upload settings of the web stack.
 
 ## 7. Repo
 
@@ -339,8 +337,8 @@ Practices from the sister project:
 web/        game and stats page
 api/        Lambda handler and logic
 shared/     types, word lists, validation (front and API)
-infra/      CDK (application, planned)
-infra-bootstrap/  Terraform (account baseline, planned)
+infra/      CDK (application)
+infra-bootstrap/  Terraform (account baseline)
 docs/       documents
 private/    not in the repo (.gitignore)
 ```
@@ -350,7 +348,7 @@ npm workspaces, one `package.json` at the root.
 ## 8. Stages
 
 1. **Local game:** the ride scene, the unicorn, the cat, the first obstacles. No AWS. Done.
-2. **Online:** first to the web host with rsync (interim, done), then the Terraform baseline (budget, OIDC), the web stack and CI. The game public on CloudFront.
+2. **Online:** first to the web host with rsync (interim), then the Terraform baseline (budget, OIDC), the web stack and CI. The game public on CloudFront. Done.
 3. **Content:** the rest of the obstacles, the cupcake, heart clouds, stations. Done.
 4. **API:** scores and the leaderboard, cost guards. Handler done and tested locally; deployment pending.
 5. **Data:** events, the nightly job, the stats page.
@@ -379,6 +377,7 @@ After each stage the items in `AWS.md` and Cost Explorer are checked.
 | React for the stats page and the leaderboard, not the game (2026-11-26) | the DOM parts are ordinary UI, where components and hooks help; the game stays light. Also a React work sample |
 | CDK in TypeScript, Lambda on Node.js | application and infrastructure in one language, the most widely used CDK language |
 | Account baseline in Terraform, application in CDK (2026-11-24) | chicken and egg (the CI role before CDK), different lifecycles, CI cannot change its own permissions; a sample of both tools |
+| Static site to CloudFront before the kill switch (2026-12-04) | the Free plan has no overage charges and the WAF rate limits are tested; the kill switch guards Lambda and is built and tested before the API goes public |
 | Front first to the web host with rsync, then S3 + CloudFront (2026-11-23) | the game online at once without costs, the same proven model as in the zombie game; the AWS work does not delay publishing |
 | Region `eu-north-1`, state bucket with SSE-S3, budget alerts on actual spend only (2026-11-26) | closest region; SSE-S3 is free where a KMS key costs 1 USD/month; forecast alerts at low amounts are mostly noise |
 

@@ -13,7 +13,7 @@ Tick the items as the work goes on. Costs: `costs.md`.
 ## 1. Region and structure
 - [x] Region chosen: `eu-north-1` (Stockholm)
 - [ ] Checked that the services used are available in the region
-- [ ] CloudFront certificate (ACM) in `us-east-1` for the custom domain
+- [x] CloudFront certificate (ACM) in `us-east-1` for the custom domain (Terraform; issued 2026-12-03)
 - [x] Domain: `kimallus.gerlitek.fi` with a CNAME at the current DNS provider, no Route 53 (a hosted zone costs 0.50 USD/month)
 
 ## 2. Terraform, CDK and deployment
@@ -62,7 +62,7 @@ Tick the items as the work goes on. Costs: `costs.md`.
 - [ ] The kill switch mails the owner itself (SNS): what was turned off, which limit was passed, how to turn it back on
 - [ ] Kill switch tested once on purpose, and the way back documented. A full shutdown: visitors see CloudFront's error page.
 - [x] Uptime check from GitHub Actions twice a day (`monitor.yml`): pages answer, certificate is renewed. A second line only: GitHub pauses schedules after 60 days without repository activity.
-- [ ] `monitor.yml` checked after the move to CloudFront (same address, certificate from ACM)
+- [x] `monitor.yml` checked after the move to CloudFront (same address, certificate from ACM)
 - [ ] Find out with the API stack: does the Free plan accept a Lambda Function URL origin?
 - [ ] No CloudFront access logs (they would store IP addresses)
 - [ ] Cost Explorer checked a week after the first deploy
@@ -92,6 +92,7 @@ Tick the items as the work goes on. Costs: `costs.md`.
 | 2026-11-27 | Own kill switch: full shutdown of the distribution, the switch mails the owner | request charges need a cap that works without anyone watching |
 | 2026-11-27 | Leaderboard per UTC year, old scores deleted by TTL | only what is shown is kept |
 | 2026-11-27 | Uptime check from GitHub Actions twice a day | free, no secrets; a second line next to the kill switch |
+| 2026-12-04 | Static site to CloudFront before the kill switch | the Free plan has no overage charges and the WAF rate limits are tested; the kill switch is built with the API stack, before the API goes public |
 | 2026-11-27 | Deploy role trust on `sub` (environment `production`) and `aud`; branch limit from the GitHub environment | the standard condition; GitHub already allows only `main` in `production` |
 | 2026-11-27 | Cost Anomaly Detection checked by hand, not in Terraform | AWS creates a default monitor; a second one would duplicate it |
 | 2026-12-03 | Everything for the game in the member account `kimallus`, not in the management account | the management account only runs the organization and billing; SCPs apply to member accounts only |
