@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { CfnOutput, PermissionsBoundary, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
-import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
+import { FunctionUrlOrigin, S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
+import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
@@ -20,6 +21,8 @@ export interface WebStackProps extends StackProps {
   certificateArn?: string;
   /** WAF web ACL (us-east-1), created in Terraform. Required by the CloudFront Free plan. */
   webAclArn?: string;
+  /** The API's Function URL (api stack), served under /api/*. */
+  apiUrl?: lambda.IFunctionUrl;
 }
 
 const functionsDir = join(import.meta.dirname, '../functions');
@@ -86,6 +89,7 @@ export class WebStack extends Stack {
           },
         ],
       },
+      additionalBehaviors: props.apiUrl ? { '/api/*': apiBehavior(props.apiUrl) } : undefined,
     });
 
     // Upload the build. BucketDeployment runs a Lambda during the deploy only.
@@ -121,4 +125,24 @@ export class WebStack extends Stack {
     new CfnOutput(this, 'DistributionDomainName', { value: distribution.distributionDomainName });
     new CfnOutput(this, 'DistributionId', { value: distribution.distributionId });
   }
+}
+
+/**
+ * The API under the game's own address, so the browser needs no CORS. CloudFront signs every
+ * request (OAC) and the Function URL refuses anything unsigned. Only AWS managed policies,
+ * as the Free plan requires.
+ */
+function apiBehavior(apiUrl: lambda.IFunctionUrl): cloudfront.BehaviorOptions {
+  return {
+    origin: FunctionUrlOrigin.withOriginAccessControl(apiUrl),
+    viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+    allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+    // Cache key without query strings, headers or cookies, so the leaderboard's one-minute
+    // cache cannot be bypassed. Other answers say no-store, which this policy's minimum TTL
+    // turns into one second: a refusal or an error is never kept longer.
+    cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+    // Forwards the browser's headers (x-amz-content-sha256 for POST) but not Host, which
+    // must be the Function URL's own for the signature to match.
+    originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+  };
 }

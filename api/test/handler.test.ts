@@ -101,7 +101,11 @@ describe('GET /api/leaderboard', () => {
   it('answers 429 when the day is full', async () => {
     const store = memoryStore();
     store.counts.set('leaderboard', DAILY_MAX.leaderboard);
-    expect(await createHandler(store)(request('GET', '/api/leaderboard'))).toMatchObject({ statusCode: 429 });
+    expect(await createHandler(store)(request('GET', '/api/leaderboard'))).toMatchObject({
+      statusCode: 429,
+      // CloudFront must not keep a refusal for the rest of the day.
+      headers: { 'cache-control': 'no-store' },
+    });
   });
 });
 
@@ -116,6 +120,6 @@ describe('errors', () => {
     const fail = () => Promise.reject(new Error('table is gone'));
     const broken: Store = { save: fail, top: fail, allow: fail };
     const res = await createHandler(broken)(request('GET', '/api/leaderboard'));
-    expect(res).toEqual({ statusCode: 500, headers: { 'content-type': 'application/json' }, body: '{"error":"internal error"}' });
+    expect(res).toEqual({ statusCode: 500, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: '{"error":"internal error"}' });
   });
 });

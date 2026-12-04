@@ -47,6 +47,12 @@ data "aws_iam_policy_document" "app_boundary" {
   }
 
   statement {
+    sid       = "KillSwitch" # throttles the API to zero (infra/lambda/kill-switch.ts)
+    actions   = ["lambda:PutFunctionConcurrency"]
+    resources = ["arn:aws:lambda:${var.region}:${local.account_id}:function:kimallus-api-*"]
+  }
+
+  statement {
     sid       = "KillSwitchSignals"
     actions   = ["cloudwatch:GetMetricData", "sns:Publish"]
     resources = ["*"]

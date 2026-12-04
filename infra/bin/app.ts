@@ -2,6 +2,7 @@
 // is in Terraform (infra-bootstrap/); this app holds the application.
 import { join } from 'node:path';
 import { App, DefaultStackSynthesizer, Tags } from 'aws-cdk-lib';
+import { ApiStack } from '../lib/api-stack';
 import { WebStack } from '../lib/web-stack';
 
 const app = new App();
@@ -12,9 +13,13 @@ const app = new App();
 const synthesizer = () =>
   new DefaultStackSynthesizer({ lookupRoleArn: DefaultStackSynthesizer.DEFAULT_DEPLOY_ROLE_ARN });
 
+// The account comes from the credentials in use, never from code.
+const env = { account: process.env.CDK_DEFAULT_ACCOUNT, region: 'eu-north-1' };
+
+const api = new ApiStack(app, 'kimallus-api', { env, synthesizer: synthesizer() });
+
 new WebStack(app, 'kimallus-web', {
-  // The account comes from the credentials in use, never from code.
-  env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: 'eu-north-1' },
+  env,
   synthesizer: synthesizer(),
   webDistPath: join(import.meta.dirname, '../../web/dist'),
   domainName: 'kimallus.gerlitek.fi',
@@ -22,6 +27,7 @@ new WebStack(app, 'kimallus-web', {
   certificateArn: process.env.CERTIFICATE_ARN || undefined,
   // From `terraform output web_acl_arn`: rate limits, required by the CloudFront Free plan.
   webAclArn: process.env.WEB_ACL_ARN || undefined,
+  apiUrl: api.functionUrl,
 });
 
 // Costs show per project in Cost Explorer.

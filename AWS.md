@@ -58,9 +58,10 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 - [ ] S3 lifecycle rule for raw data (30 days)
 - [ ] CloudFront cache key without query strings, headers or cookies, so the leaderboard cache cannot be bypassed
 - [ ] Function URL with IAM auth (OAC) only: direct calls are refused before the function runs
-- [ ] Kill switch: a CloudWatch alarm on CloudFront requests (and the budget alert) triggers a small Lambda that disables the distribution. The site stays off until the owner turns it back on.
-- [ ] The kill switch mails the owner itself (SNS): what was turned off, which limit was passed, how to turn it back on
-- [ ] Kill switch tested once on purpose, and the way back documented. A full shutdown: visitors see CloudFront's error page.
+- [ ] Lambda concurrency quota raised from 10 to 1000 (Service Quotas), so the API can reserve 5
+- [ ] Kill switch: a CloudWatch alarm on the API's Lambda calls per hour triggers a small Lambda that sets the API's reserved concurrency to 0. The API stays off until the owner turns it back on.
+- [ ] The kill switch mails the owner (SNS topic in Terraform, subscription confirmed): what was turned off, which limit was passed, how to turn it back on
+- [ ] Kill switch tested once on purpose, and the way back documented (`docs/architecture.md`, section 3). The game keeps working without the leaderboard.
 - [x] Uptime check from GitHub Actions twice a day (`monitor.yml`): pages answer, certificate is renewed. A second line only: GitHub pauses schedules after 60 days without repository activity.
 - [x] `monitor.yml` checked after the move to CloudFront (same address, certificate from ACM)
 - [ ] Find out with the API stack: does the Free plan accept a Lambda Function URL origin?
@@ -101,4 +102,5 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 | 2026-12-03 | CDK deploys with a limited policy and a permissions boundary, not `AdministratorAccess` | the CI role reaches CloudFormation's rights, so those rights are the real limit |
 | 2026-12-03 | Kill switch design chosen after trying the CloudFront Free plan on the real distribution | with the Free plan CloudFront cannot add cost, and the switch only watches Lambda |
 | 2026-12-03 | Deploy approved in two steps; the GitHub role cannot assume CDK's lookup role | the diff is read before anything changes; the lookup role can read the whole account, the Terraform state included |
+| 2026-12-04 | Kill switch throttles the API to zero (reserved concurrency 0), alarm at 3000 calls per hour; alert topic in Terraform | refused calls are not billed and the game keeps working; the owner's address stays out of the repo |
 | 2026-12-03 | Cost guards in three layers: CloudFront Free plan, WAF rate limits, Lambda guards with a kill switch | costs are prevented by design first; shutting the site down is the last resort |
