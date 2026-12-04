@@ -35,7 +35,7 @@ Tick the items as the work goes on. Costs: `costs.md`.
 - [ ] S3 Block Public Access on, delivery through CloudFront (OAC)
 - [ ] S3 Block Public Access for the whole account (`infra-bootstrap/account.tf`): `terraform apply`
 - [x] Dependabot alerts on; pull requests from outside contributors wait for approval before their workflows run
-- [ ] When the certificate is issued: `CERTIFICATE_ARN` as an environment secret, and a `test -n` guard for it next to the web ACL's in `infra.yml` (a deploy without it would remove the domain)
+- [x] When the certificate is issued: `CERTIFICATE_ARN` as an environment secret, and a `test -n` guard for it next to the web ACL's in `infra.yml` (a deploy without it would remove the domain)
 - [ ] No CORS: the API is served under the game's own origin through CloudFront
 - [ ] Lambda reserved concurrency (5) and daily request caps
 - [x] Input validation on the server (size, fields, name indexes, plausible score)
