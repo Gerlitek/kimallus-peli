@@ -1,6 +1,6 @@
 # AWS plan and checklist
 
-Tick the items as the work goes on. Costs: `costs.md`.
+Tick the items as the work goes on. Architecture and costs: `docs/architecture.md`.
 
 ## 0. Before anything else
 - [x] MFA on the root user (management account, passkey); root is not used for daily work
