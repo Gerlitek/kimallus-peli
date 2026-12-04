@@ -79,7 +79,7 @@ jobs:
         run: test -n "$WEB_ACL_ARN"
       - name: Show the changes
         working-directory: infra
-        run: npx cdk diff --all
+        run: npx cdk diff
 
   # Same commit and same inputs as the diff job. Each job that uses the environment
   # waits for its own approval.
