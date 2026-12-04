@@ -74,9 +74,10 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: eu-north-1
           mask-aws-account-id: true # also masks the account ID in CDK's output
-      - name: Refuse to go on without the web ACL
+      - name: Refuse to go on without the web ACL and the certificate
         # The CloudFront Free plan needs the web ACL: a deploy without it would try to detach it.
-        run: test -n "$WEB_ACL_ARN"
+        # A deploy without the certificate would remove the custom domain.
+        run: test -n "$WEB_ACL_ARN" && test -n "$CERTIFICATE_ARN"
       - name: Show the changes
         working-directory: infra
         run: npx cdk diff
@@ -111,9 +112,10 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: eu-north-1
           mask-aws-account-id: true # also masks the account ID in CDK's output
-      - name: Refuse to go on without the web ACL
+      - name: Refuse to go on without the web ACL and the certificate
         # The CloudFront Free plan needs the web ACL: a deploy without it would try to detach it.
-        run: test -n "$WEB_ACL_ARN"
+        # A deploy without the certificate would remove the custom domain.
+        run: test -n "$WEB_ACL_ARN" && test -n "$CERTIFICATE_ARN"
       - name: Deploy
         working-directory: infra
         run: npx cdk deploy --all --require-approval never
