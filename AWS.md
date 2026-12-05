@@ -12,7 +12,7 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 
 ## 1. Region and structure
 - [x] Region chosen: `eu-north-1` (Stockholm)
-- [ ] Checked that the services used are available in the region
+- [x] Checked that the services used are available in the region (everything runs in `eu-north-1`; only the certificate and the web ACL are in `us-east-1`)
 - [x] CloudFront certificate (ACM) in `us-east-1` for the custom domain (Terraform; issued 2026-12-03)
 - [x] Domain: `kimallus.gerlitek.fi` with a CNAME at the current DNS provider, no Route 53 (a hosted zone costs 0.50 USD/month)
 
@@ -24,16 +24,16 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 - [x] GitHub environment `production`: owner approval required, `main` branch only
 - [x] `main` protected from force pushes and deletion (repository ruleset)
 - [x] The deploy role can only assume CDK's bootstrap roles
-- [ ] Narrowed to the two roles a deploy needs (deploy and file publishing), not the lookup role with `ReadOnlyAccess`: `terraform apply`
+- [x] Narrowed to the two roles a deploy needs (deploy and file publishing), not the lookup role with `ReadOnlyAccess`
 - [x] No permanent `AdministratorAccess` for the deploy role
 - [x] `cdk diff` before every deploy (`infra.yml`: its own job, approved separately from the deploy)
-- [ ] Trial stacks removed (`cdk destroy`)
-- [ ] CDK stack tests (`assertions`) and Lambda tests (Vitest)
+- [x] No trial stacks: the account has only `kimallus-web`, `kimallus-api`, `kimallus-jobs` and `CDKToolkit` (checked 2026-12-05)
+- [x] CDK stack tests (`assertions`) and Lambda tests (Vitest)
 
 ## 3. Security (the code is public)
-- [ ] No keys, no account ID and no `cdk.context.json` in the repo
-- [ ] S3 Block Public Access on, delivery through CloudFront (OAC)
-- [ ] S3 Block Public Access for the whole account (`infra-bootstrap/account.tf`): `terraform apply`
+- [x] No keys, no account ID and no `cdk.context.json` in the repo (checked 2026-12-05)
+- [x] S3 Block Public Access on, delivery through CloudFront (OAC)
+- [x] S3 Block Public Access for the whole account (`infra-bootstrap/account.tf`)
 - [x] Dependabot alerts on; pull requests from outside contributors wait for approval before their workflows run
 - [x] When the certificate is issued: `CERTIFICATE_ARN` as an environment secret, and a `test -n` guard for it next to the web ACL's in `infra.yml` (a deploy without it would remove the domain)
 - [x] No CORS: the API is served under the game's own origin through CloudFront
@@ -46,16 +46,16 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 - [ ] No children's names in code, documents, commit messages or file names
 - [x] `private/` in `.gitignore` before the first commit
 - [ ] GitHub's noreply address as the commit author, also for merges made on github.com (Settings > Emails > Keep my email addresses private)
-- [ ] No IP addresses or cookies stored
+- [x] No IP addresses or cookies stored
 - [x] Log retention 7 days
-- [ ] Short privacy notice
+- [x] Short privacy notice
 
 ## 5. Cost guards
 - [x] No NAT Gateway, no VPC for Lambda
 - [x] DynamoDB provisioned Standard within the always-free 25 WCU / 25 RCU (table and index 5 each), not on-demand
-- [ ] No EC2, RDS, ELB or X-Ray. WAF only as part of the CloudFront Free plan (0 USD); outside a plan a web ACL costs 5 USD/month
+- [x] No EC2, RDS, ELB or X-Ray. WAF only as part of the CloudFront Free plan (0 USD); outside a plan a web ACL costs 5 USD/month
 - [x] CloudFront Free plan subscribed; WAF rate limits (per IP and for all requests) attached; the per-IP limit tested (2026-12-03)
-- [ ] S3 lifecycle rule for raw data (30 days)
+- [ ] S3 lifecycle rule for raw data (30 days), with the game events (not collected yet)
 - [x] CloudFront cache key without query strings, headers or cookies, so the leaderboard cache cannot be bypassed
 - [x] Function URL with IAM auth (OAC) only: direct calls are refused before the function runs (tested 2026-12-05: 403)
 - [x] Lambda concurrency quota raised from 10 to 1000 (Service Quotas), so the API can reserve 5
@@ -65,22 +65,22 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 - [x] Uptime check from GitHub Actions twice a day (`monitor.yml`): pages answer, certificate is renewed. A second line only: GitHub pauses schedules after 60 days without repository activity.
 - [x] `monitor.yml` checked after the move to CloudFront (same address, certificate from ACM)
 - [x] Find out with the API stack: does the Free plan accept a Lambda Function URL origin? Yes: the plan stayed active after the `/api/*` origin was added (2026-12-05).
-- [ ] No CloudFront access logs (they would store IP addresses)
-- [ ] Cost Explorer checked a week after the first deploy
-- [ ] Monthly check: bill against the estimate (target under 6 USD)
+- [x] No CloudFront access logs (they would store IP addresses)
+- [ ] Cost Explorer checked a week after the API deploy (2026-12-12, in the owner's calendar)
+- [ ] Monthly check: bill against the estimate (target under 6 USD) (on the 3rd of each month, in the owner's calendar)
 
 ## 6. Documentation
-- [ ] README: architecture diagram, cost estimate, reasons
+- [x] README: architecture diagram and what it covers; cost estimate and reasons in `docs/architecture.md`
 - [ ] Comparison with the Azure sister project (zombie game), as a section in the README or `docs/architecture.md`
 - [x] Deployment with GitHub Actions, badge in the README
 
 ## Stages
-1. **Account and guards:** section 0.
-2. **Skeleton:** Terraform baseline (budget, OIDC), `cdk bootstrap`, the first CDK stack (S3, CloudFront), OIDC deployment.
-3. **Static game online:** sections 3 and 5 checked.
-4. **API:** Lambda, DynamoDB, daily caps, validation.
-5. **Nightly job and data:** EventBridge, S3 raw → curated.
-6. **Finishing:** documents, privacy check, cost check.
+1. **Account and guards:** section 0. Done 2026-12-03.
+2. **Skeleton:** Terraform baseline (budget, OIDC), `cdk bootstrap`, the first CDK stack (S3, CloudFront), OIDC deployment. Done 2026-12-03.
+3. **Static game online:** sections 3 and 5 checked. On CloudFront since 2026-12-05; the web host deploy is retired.
+4. **API:** Lambda, DynamoDB, daily caps, validation. Live 2026-12-05 (v1.0.0).
+5. **Nightly job and data:** EventBridge, S3 raw → curated. The nightly stats from the leaderboard are live (v1.1.0); game events and the raw layer are not built.
+6. **Finishing:** documents, privacy check, cost check. Privacy notice updated 2026-12-05; cost check 2026-12-12.
 
 ## Decisions
 | Date | Decision | Reason |
@@ -102,6 +102,8 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 | 2026-12-03 | CDK deploys with a limited policy and a permissions boundary, not `AdministratorAccess` | the CI role reaches CloudFormation's rights, so those rights are the real limit |
 | 2026-12-03 | Kill switch design chosen after trying the CloudFront Free plan on the real distribution | with the Free plan CloudFront cannot add cost, and the switch only watches Lambda |
 | 2026-12-03 | Deploy approved in two steps; the GitHub role cannot assume CDK's lookup role | the diff is read before anything changes; the lookup role can read the whole account, the Terraform state included |
+| 2026-12-05 | DNS moved to CloudFront (CNAME), web host deploy retired | everything served from AWS; the TTL was lowered to 300 s for the switch and restored afterwards |
+| 2026-12-05 | A new player name is a new player: the best score, the session and the unicorn's decorations start over | each child on a shared device gets their own run; a new name never inherits an old row |
 | 2026-12-05 | Stats page first from the leaderboard table (nightly Lambda, EventBridge rule); game events later | a useful page within the time limit, no new data collected |
 | 2026-12-04 | Kill switch throttles the API to zero (reserved concurrency 0), alarm at 3000 calls per hour; alert topic in Terraform | refused calls are not billed and the game keeps working; the owner's address stays out of the repo |
 | 2026-12-03 | Cost guards in three layers: CloudFront Free plan, WAF rate limits, Lambda guards with a kill switch | costs are prevented by design first; shutting the site down is the last resort |
