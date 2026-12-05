@@ -15,7 +15,7 @@ A browser game on a serverless AWS stack, built and deployed entirely as code. L
 | CI/CD | GitHub Actions with OIDC, no stored keys; `cdk diff` and deploy approved separately |
 | Least privilege | CloudFormation deploys with a scoped execution policy and a permissions boundary instead of admin rights |
 | Edge and security | CloudFront with private origins (OAC), WAF rate limits, ACM, CloudFront Functions for headers and redirects |
-| Cost control | Costs capped by design: flat-rate CloudFront, WAF limits, Lambda concurrency and a kill switch that needs nobody watching *(kill switch in development)* |
+| Cost control | Costs capped by design: flat-rate CloudFront, WAF limits, Lambda concurrency and a kill switch that needs nobody watching |
 | Serverless API | Lambda Function URL behind CloudFront, DynamoDB single-table design with a GSI, TTL and conditional writes |
 | Data pipeline | Raw events to S3 as NDJSON, nightly aggregation to a stats page *(in development)* |
 | Privacy | No IP addresses, cookies, access logs or third-party analytics |
@@ -33,8 +33,8 @@ flowchart TB
   end
 
   cf -- "/*" --> web[("S3<br/>static site")]
-  cf -. "/api/*" .-> api["Lambda<br/>Function URL"]
-  api -.-> ddb[("DynamoDB")]
+  cf -- "/api/*" --> api["Lambda<br/>Function URL"]
+  api --> ddb[("DynamoDB")]
   api -.-> raw[("S3<br/>raw events")]
   sched["EventBridge<br/>nightly"] -.-> curate["Lambda<br/>aggregate"]
   curate -.-> raw
@@ -54,7 +54,7 @@ npm run dev     # http://localhost:5173
 npm test
 ```
 
-The API against DynamoDB Local (Docker): `npm run db`, `npm run dev:api` and `npm run dev:online` in three terminals.
+The API against DynamoDB Local (Docker): `npm run db`, `npm run dev:api` and `npm run dev:online` in three terminals. Against the live API: `npm run dev:live`.
 
 ## Repository
 

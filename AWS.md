@@ -36,10 +36,10 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 - [ ] S3 Block Public Access for the whole account (`infra-bootstrap/account.tf`): `terraform apply`
 - [x] Dependabot alerts on; pull requests from outside contributors wait for approval before their workflows run
 - [x] When the certificate is issued: `CERTIFICATE_ARN` as an environment secret, and a `test -n` guard for it next to the web ACL's in `infra.yml` (a deploy without it would remove the domain)
-- [ ] No CORS: the API is served under the game's own origin through CloudFront
-- [ ] Lambda reserved concurrency (5) and daily request caps
+- [x] No CORS: the API is served under the game's own origin through CloudFront
+- [x] Lambda reserved concurrency (5) and daily request caps
 - [x] Input validation on the server (size, fields, name indexes, plausible score)
-- [ ] Least privilege in Lambda roles (only the table and bucket they need)
+- [x] Least privilege in Lambda roles (only the table and bucket they need)
 
 ## 4. Privacy (a game for children)
 - [x] No personal data: player names from fixed word lists, no free text
@@ -47,24 +47,24 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 - [x] `private/` in `.gitignore` before the first commit
 - [ ] GitHub's noreply address as the commit author, also for merges made on github.com (Settings > Emails > Keep my email addresses private)
 - [ ] No IP addresses or cookies stored
-- [ ] Log retention 7 days
+- [x] Log retention 7 days
 - [ ] Short privacy notice
 
 ## 5. Cost guards
-- [ ] No NAT Gateway, no VPC for Lambda
-- [ ] DynamoDB provisioned Standard within the always-free 25 WCU / 25 RCU (table and index 5 each), not on-demand
+- [x] No NAT Gateway, no VPC for Lambda
+- [x] DynamoDB provisioned Standard within the always-free 25 WCU / 25 RCU (table and index 5 each), not on-demand
 - [ ] No EC2, RDS, ELB or X-Ray. WAF only as part of the CloudFront Free plan (0 USD); outside a plan a web ACL costs 5 USD/month
 - [x] CloudFront Free plan subscribed; WAF rate limits (per IP and for all requests) attached; the per-IP limit tested (2026-12-03)
 - [ ] S3 lifecycle rule for raw data (30 days)
-- [ ] CloudFront cache key without query strings, headers or cookies, so the leaderboard cache cannot be bypassed
-- [ ] Function URL with IAM auth (OAC) only: direct calls are refused before the function runs
+- [x] CloudFront cache key without query strings, headers or cookies, so the leaderboard cache cannot be bypassed
+- [x] Function URL with IAM auth (OAC) only: direct calls are refused before the function runs (tested 2026-12-05: 403)
 - [x] Lambda concurrency quota raised from 10 to 1000 (Service Quotas), so the API can reserve 5
-- [ ] Kill switch: a CloudWatch alarm on the API's Lambda calls per hour triggers a small Lambda that sets the API's reserved concurrency to 0. The API stays off until the owner turns it back on.
-- [ ] The kill switch mails the owner (SNS topic in Terraform, subscription confirmed): what was turned off, which limit was passed, how to turn it back on
-- [ ] Kill switch tested once on purpose, and the way back documented (`docs/architecture.md`, section 6). The game keeps working without the leaderboard.
+- [x] Kill switch: a CloudWatch alarm on the API's Lambda calls per hour triggers a small Lambda that sets the API's reserved concurrency to 0. The API stays off until the owner turns it back on.
+- [x] The kill switch mails the owner (SNS topic in Terraform, subscription confirmed): what was turned off, which limit was passed, how to turn it back on
+- [x] Kill switch tested once on purpose, and the way back documented (`docs/architecture.md`, section 6). The game keeps working without the leaderboard. Tested 2026-12-05 with `set-alarm-state`: API throttled in 5 seconds (429), site unaffected, mail received, way back run.
 - [x] Uptime check from GitHub Actions twice a day (`monitor.yml`): pages answer, certificate is renewed. A second line only: GitHub pauses schedules after 60 days without repository activity.
 - [x] `monitor.yml` checked after the move to CloudFront (same address, certificate from ACM)
-- [ ] Find out with the API stack: does the Free plan accept a Lambda Function URL origin?
+- [x] Find out with the API stack: does the Free plan accept a Lambda Function URL origin? Yes: the plan stayed active after the `/api/*` origin was added (2026-12-05).
 - [ ] No CloudFront access logs (they would store IP addresses)
 - [ ] Cost Explorer checked a week after the first deploy
 - [ ] Monthly check: bill against the estimate (target under 6 USD)
