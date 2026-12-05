@@ -58,7 +58,7 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 - [ ] S3 lifecycle rule for raw data (30 days)
 - [ ] CloudFront cache key without query strings, headers or cookies, so the leaderboard cache cannot be bypassed
 - [ ] Function URL with IAM auth (OAC) only: direct calls are refused before the function runs
-- [ ] Lambda concurrency quota raised from 10 to 1000 (Service Quotas), so the API can reserve 5
+- [x] Lambda concurrency quota raised from 10 to 1000 (Service Quotas), so the API can reserve 5
 - [ ] Kill switch: a CloudWatch alarm on the API's Lambda calls per hour triggers a small Lambda that sets the API's reserved concurrency to 0. The API stays off until the owner turns it back on.
 - [ ] The kill switch mails the owner (SNS topic in Terraform, subscription confirmed): what was turned off, which limit was passed, how to turn it back on
 - [ ] Kill switch tested once on purpose, and the way back documented (`docs/architecture.md`, section 3). The game keeps working without the leaderboard.

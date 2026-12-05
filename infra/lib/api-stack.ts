@@ -101,7 +101,7 @@ export class ApiStack extends Stack {
     const alarm = new cloudwatch.Alarm(this, 'KillSwitchAlarm', {
       alarmDescription: [
         `Kimallus: the API got more than ${KILL_SWITCH_CALLS_PER_HOUR} calls in an hour, and the kill switch turned it off.`,
-        'The game works without the leaderboard. Turn the API back on when the traffic is normal:',
+        'The game works without the leaderboard. When this alarm is back in OK (about an hour after the flood), turn the API back on:',
         `aws lambda put-function-concurrency --function-name ${api.functionName} --reserved-concurrent-executions ${API_CONCURRENCY} --region ${this.region}`,
       ].join(' '),
       metric: api.metricInvocations({ period: Duration.hours(1), statistic: cloudwatch.Stats.SUM }),
