@@ -110,7 +110,7 @@ export class WebStack extends Stack {
     const pages = new s3deploy.BucketDeployment(this, 'DeployPages', {
       sources: [source],
       destinationBucket: bucket,
-      exclude: ['assets/*', '.htaccess'],
+      exclude: ['assets/*'],
       cacheControl: [s3deploy.CacheControl.noCache()],
       distribution,
       distributionPaths: ['/*'],
