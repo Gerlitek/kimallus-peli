@@ -76,8 +76,8 @@ Budget 6 USD a month, alerts at 2, 4 and 6 USD on actual spend. A budget only no
 3. **Lambda guards** *(written, not deployed)*: reserved concurrency 5, daily caps, JSON logs at level WARN (no per-call START, END and REPORT lines), and the kill switch:
    - A CloudWatch alarm in `eu-north-1` counts the API's calls per hour. Above 3000 (real play is a few hundred) it calls a small Lambda that sets the API's reserved concurrency to 0. Throttled calls are not billed; the game goes on without the leaderboard.
    - The alarm mails the owner through an SNS topic kept in Terraform (`alerts.tf`), so the address stays out of the repo. The mail includes the command that turns the API back on.
-   - The way back is by hand: `aws lambda put-function-concurrency --reserved-concurrent-executions 5`. A deploy does not undo the switch, since CloudFormation changes only what the template changes.
-   - Reserved concurrency needs a Lambda concurrency quota above the default 10 of a new account (AWS keeps 100 unreserved). Requested 1000, pending.
+   - The way back is by hand, and a deploy does not undo the switch, since CloudFormation changes only what the template changes. First check that the alarm is back in `OK` (`aws cloudwatch describe-alarms --alarm-name-prefix kimallus-api --query 'MetricAlarms[].StateValue'`), usually one to two hours after the flood: the switch acts only on a change to `ALARM`, so an API turned on while the alarm still shows `ALARM` is not turned off again. Then `aws lambda put-function-concurrency --function-name <api function> --reserved-concurrent-executions 5`; the alarm mail gives the function's name.
+   - Reserved concurrency needs a Lambda concurrency quota above the default 10 of a new account (AWS keeps 100 unreserved). Raised to 1000 (2026-12-05).
 
 | Part | Cost |
 |---|---|

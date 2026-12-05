@@ -61,7 +61,7 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 - [x] Lambda concurrency quota raised from 10 to 1000 (Service Quotas), so the API can reserve 5
 - [ ] Kill switch: a CloudWatch alarm on the API's Lambda calls per hour triggers a small Lambda that sets the API's reserved concurrency to 0. The API stays off until the owner turns it back on.
 - [ ] The kill switch mails the owner (SNS topic in Terraform, subscription confirmed): what was turned off, which limit was passed, how to turn it back on
-- [ ] Kill switch tested once on purpose, and the way back documented (`docs/architecture.md`, section 3). The game keeps working without the leaderboard.
+- [ ] Kill switch tested once on purpose, and the way back documented (`docs/architecture.md`, section 6). The game keeps working without the leaderboard.
 - [x] Uptime check from GitHub Actions twice a day (`monitor.yml`): pages answer, certificate is renewed. A second line only: GitHub pauses schedules after 60 days without repository activity.
 - [x] `monitor.yml` checked after the move to CloudFront (same address, certificate from ACM)
 - [ ] Find out with the API stack: does the Free plan accept a Lambda Function URL origin?
