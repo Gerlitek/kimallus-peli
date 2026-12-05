@@ -20,7 +20,7 @@ Owner ──(Terraform)──────► account baseline
 
 One distribution serves the site and the API under one origin: no CORS, and neither S3 nor Lambda answers past CloudFront.
 
-**Status:** the static site is live on S3 and CloudFront, deployed from GitHub Actions. The API and its kill switch are deployed (2026-12-05); the game starts calling the API once the build has `VITE_API_URL`. The nightly job is planned.
+**Status:** the static site is live on S3 and CloudFront, deployed from GitHub Actions. The API and its kill switch are deployed (2026-12-05), and the game sends its scores to the shared leaderboard (`VITE_API_URL` in `web/.env.production`). The nightly job is planned.
 
 ## 2. Front
 
