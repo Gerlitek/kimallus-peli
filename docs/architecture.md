@@ -20,7 +20,7 @@ Owner ──(Terraform)──────► account baseline
 
 One distribution serves the site and the API under one origin: no CORS, and neither S3 nor Lambda answers past CloudFront.
 
-**Status:** the static site is live on S3 and CloudFront, deployed from GitHub Actions. The API stack is written and tested, not deployed. The nightly job is planned.
+**Status:** the static site is live on S3 and CloudFront, deployed from GitHub Actions. The API and its kill switch are deployed (2026-12-05); the game starts calling the API once the build has `VITE_API_URL`. The nightly job is planned.
 
 ## 2. Front
 
@@ -73,11 +73,12 @@ Budget 6 USD a month, alerts at 2, 4 and 6 USD on actual spend. A budget only no
 
 1. **CloudFront flat-rate Free plan:** 0 USD, no overage charges, WAF included. The subscription is the one resource made outside the code (console or `aws pricing-plan-manager`). The Free plan allows only AWS managed cache and origin request policies, five cache behaviors and some WAF statement types (no byte match).
 2. **WAF rate limits** (`infra-bootstrap/waf.tf`): one per IP address and one for all requests. They block and release by themselves. The global limit trades availability for cost: a flood takes the site down for a while instead of running up a bill. It also caps Lambda at roughly 8 to 9 million calls a month, a dollar or two.
-3. **Lambda guards** *(written, not deployed)*: reserved concurrency 5, daily caps, JSON logs at level WARN (no per-call START, END and REPORT lines), and the kill switch:
+3. **Lambda guards**: reserved concurrency 5, daily caps, JSON logs at level WARN (no per-call START, END and REPORT lines), and the kill switch:
    - A CloudWatch alarm in `eu-north-1` counts the API's calls per hour. Above 3000 (real play is a few hundred) it calls a small Lambda that sets the API's reserved concurrency to 0. Throttled calls are not billed; the game goes on without the leaderboard.
    - The alarm mails the owner through an SNS topic kept in Terraform (`alerts.tf`), so the address stays out of the repo. The mail includes the command that turns the API back on.
    - The way back is by hand, and a deploy does not undo the switch, since CloudFormation changes only what the template changes. First check that the alarm is back in `OK` (`aws cloudwatch describe-alarms --alarm-name-prefix kimallus-api --query 'MetricAlarms[].StateValue'`), usually one to two hours after the flood: the switch acts only on a change to `ALARM`, so an API turned on while the alarm still shows `ALARM` is not turned off again. Then `aws lambda put-function-concurrency --function-name <api function> --reserved-concurrent-executions 5`; the alarm mail gives the function's name.
    - Reserved concurrency needs a Lambda concurrency quota above the default 10 of a new account (AWS keeps 100 unreserved). Raised to 1000 (2026-12-05).
+   - Tested on purpose (2026-12-05): `aws cloudwatch set-alarm-state --state-value ALARM` runs the alarm's real actions. The API was throttled within 5 seconds and answered 429, the site kept working, the mail arrived, and the way back above turned the API on again. The threshold itself is checked by the stack tests.
 
 | Part | Cost |
 |---|---|
