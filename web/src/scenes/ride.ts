@@ -172,6 +172,12 @@ export class RideScene implements Scene {
     this.hud.message(null);
   }
 
+  /** After a new name: the best belongs to the old name, so the new one starts from its own (none yet). */
+  reloadBest(): void {
+    this.best = this.saved = loadBest().score;
+    this.hud.best(this.best);
+  }
+
   private reset(): void {
     this.rng = seeded(Date.now());
     this.rider = restingRider();

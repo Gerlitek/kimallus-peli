@@ -5,7 +5,7 @@ import { HEIGHT, WIDTH, type Scene } from './scenes/scene';
 import { mountLeaderboard, refreshLeaderboard } from './leaderboard';
 import { formatName, rollName } from './logic/names';
 import { Input } from './systems/input';
-import { loadName, saveName } from './systems/storage';
+import { loadName, newSession, saveName } from './systems/storage';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#play')!;
 const ctx = canvas.getContext('2d')!;
@@ -44,21 +44,27 @@ drawLogo();
 // The button draws a new one. Only the word indexes are stored, never free text.
 const nameEl = document.querySelector<HTMLElement>('#player-name')!;
 const rerollEl = document.querySelector<HTMLButtonElement>('#reroll')!;
-function showName(name = rollName(Math.random)): void {
+function showName(name: ReturnType<typeof rollName>): void {
   saveName(name);
   nameEl.textContent = formatName(name);
   refreshLeaderboard();
 }
-showName(loadName() ?? undefined);
+showName(loadName() ?? rollName(Math.random));
+// A new name is a new player: the best score and the server's row start over (the best belongs to its name).
+function newName(): void {
+  newSession();
+  showName(rollName(Math.random));
+  ride.reloadBest();
+}
 rerollEl.addEventListener('click', () => {
-  showName();
+  newName();
   // Give the keyboard back to the game: the next space starts the ride, not this button.
   rerollEl.blur();
 });
 // N draws a new name too, but only on the start screen: never by accident in the middle of a ride.
 let playing = false;
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyN' && !e.repeat && !playing) showName();
+  if (e.code === 'KeyN' && !e.repeat && !playing) newName();
 });
 
 // The canvas follows its container's size; the game always draws in WIDTH x HEIGHT logical pixels.
@@ -90,7 +96,7 @@ document.querySelector<HTMLElement>('#quit')!.addEventListener('pointerdown', (e
   input.quit();
 });
 const lumensEl = document.querySelector<HTMLElement>('.lumens')!;
-const scene: Scene = new RideScene({
+const ride = new RideScene({
   score: (v) => (scoreEl.textContent = `${v}`),
   best: (v) => (bestEl.textContent = v > 0 ? `★ ${v}` : ''),
   pulse: () => {
@@ -116,6 +122,7 @@ const scene: Scene = new RideScene({
     refreshLeaderboard();
   },
 });
+const scene: Scene = ride;
 scene.enter();
 // The leaderboard is a React island, loaded after the game is on screen.
 mountLeaderboard(document.querySelector<HTMLElement>('#leaderboard')!);
