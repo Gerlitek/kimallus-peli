@@ -55,7 +55,7 @@ function newName(): void {
   clearBest();
   newSession();
   showName(rollName(Math.random));
-  ride.reloadBest();
+  ride.newPlayer();
 }
 rerollEl.addEventListener('click', () => {
   newName();
