@@ -26,6 +26,15 @@ A browser game on a serverless AWS stack, built and deployed entirely as code. L
 
 ```mermaid
 flowchart TB
+  subgraph iac["Infrastructure as code"]
+    direction LR
+    owner(["Owner"]) -- "plan, apply" --> tf["Terraform<br/>account baseline"]
+    tf -- "deploy role" --> gha["GitHub Actions"]
+    gha -- "OIDC" --> cdk["AWS CDK<br/>application stacks"]
+  end
+  %% Invisible link: the deployment chain sits above the request path.
+  iac ~~~ browser
+
   browser(["Browser"]) -- "HTTPS" --> waf
 
   subgraph edge["CloudFront"]
@@ -40,9 +49,6 @@ flowchart TB
   curate --> ddb
   curate -.-> raw
   curate --> stats[("S3<br/>stats.json")]
-
-  gha["GitHub Actions"] -- "OIDC" --> cdk["AWS CDK"]
-  owner(["Owner"]) --> tf["Terraform"]
 ```
 
 Solid: live. Dashed: in development. Region `eu-north-1`. Reasons for each choice: [`docs/architecture.md`](docs/architecture.md).
