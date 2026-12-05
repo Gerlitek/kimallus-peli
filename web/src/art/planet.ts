@@ -3,16 +3,20 @@ import { PALETTE as C } from './palette';
 import { blob } from './shapes';
 import { drawTwinkle } from './sparkle';
 
-/** Half of a pastel rainbow ring, tilted: the back half goes behind the planet, the front half over it. */
+/**
+ * A pastel rainbow ring, tilted. Drawn whole behind the planet, then its lower half again over it,
+ * so there is no seam where the halves meet. The bands overlap, so no sky shows between them on a small screen.
+ */
 function ring(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, front: boolean): void {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(-0.25);
-  ctx.beginPath();
-  ctx.rect(-r * 2, front ? 0 : -r * 2, r * 4, r * 2);
-  ctx.clip();
-  ctx.globalAlpha = 0.8;
-  ctx.lineWidth = r * 0.05;
+  if (front) {
+    ctx.beginPath();
+    ctx.rect(-r * 2, 0, r * 4, r * 2);
+    ctx.clip();
+  }
+  ctx.lineWidth = r * 0.075;
   C.rainbow.forEach((color, i) => {
     ctx.strokeStyle = color;
     ctx.beginPath();

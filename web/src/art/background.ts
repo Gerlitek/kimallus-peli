@@ -11,8 +11,8 @@ interface Flake { x: number; y: number; size: number; phase: number; color: stri
 
 const wrap = (v: number, span: number) => ((v % span) + span) % span;
 
-/** The big ringed asteroid planet: far away, so it drifts much slower than the small asteroids. */
-const PLANET = { startX: 700, y: 105, r: 58, drift: 0.02, margin: 130 } as const;
+/** The big ringed asteroid planet: in the sky at the start, it drifts past with the asteroids and does not come back. */
+const PLANET = { startX: 320, y: 105, r: 58, drift: 0.18, margin: 130 } as const;
 
 /**
  * Pink galaxy, kept calm for small children but full of stars and sparkle:
@@ -80,8 +80,8 @@ export class Background {
     ctx.globalAlpha = 1;
 
     // In front of the tiny stars, behind everything else in the sky
-    const planetX = wrap(PLANET.startX + PLANET.margin - scroll * PLANET.drift, w + PLANET.margin * 2) - PLANET.margin;
-    drawPlanet(ctx, planetX, PLANET.y, PLANET.r, t);
+    const planetX = PLANET.startX - scroll * PLANET.drift;
+    if (planetX > -PLANET.margin) drawPlanet(ctx, planetX, PLANET.y, PLANET.r, t);
 
     // Plump pastel stars: the star theme, gently bobbing
     for (const s of this.cuteStars) {
