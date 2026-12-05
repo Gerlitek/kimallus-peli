@@ -1,46 +1,68 @@
 # Kimallus
 
 [![web](https://github.com/Gerlitek/kimallus-peli/actions/workflows/web.yml/badge.svg)](https://github.com/Gerlitek/kimallus-peli/actions/workflows/web.yml)
+[![infra](https://github.com/Gerlitek/kimallus-peli/actions/workflows/infra.yml/badge.svg)](https://github.com/Gerlitek/kimallus-peli/actions/workflows/infra.yml)
 
-> **Suomeksi:** Kimallus on pinkki selainpeli leikki-ikäisille: kissa ratsastaa yksisarvisella tähtimaailmassa ja hyppii timanttien ja sateenkaarten yli. TypeScript, Canvas 2D ja React, julkaisu AWS:ään (Terraform, CDK). Pelattavissa osoitteessa [kimallus.gerlitek.fi](https://kimallus.gerlitek.fi).
+> **Suomeksi:** Selainpeli serverless-AWS:ssä, jonka koko infrastruktuuri on koodina: Terraform, AWS CDK, GitHub Actions ja OIDC. Kulut on rajattu rakenteella, ei valvonnalla. Pelattavissa: [kimallus.gerlitek.fi](https://kimallus.gerlitek.fi).
 
-*Kimallus* ("sparkle") is a very pink browser game for young children: a cat rides a unicorn through a sparkly star world, jumping over gems and rainbows. Vector art drawn in code (Canvas 2D, no game engine), TypeScript, React for the stats page and the leaderboard. The game is in Finnish; inside the game everything is told with pictures, since the players cannot read yet.
+A browser game on a serverless AWS stack, built and deployed entirely as code. Live at **[kimallus.gerlitek.fi](https://kimallus.gerlitek.fi)**.
 
-**Status:** live at [kimallus.gerlitek.fi](https://kimallus.gerlitek.fi), served from an interim web host. In development: the AWS part (Terraform baseline, CDK app on S3, CloudFront, Lambda and DynamoDB) is not deployed yet, and the score API runs locally against DynamoDB Local until then.
+## What it covers
 
-## Development
+| Area | Implementation |
+|---|---|
+| Infrastructure as code | Terraform for the account baseline, AWS CDK (TypeScript) for the application, with a strict boundary between them |
+| CI/CD | GitHub Actions with OIDC, no stored keys; `cdk diff` and deploy approved separately |
+| Least privilege | CloudFormation deploys with a scoped execution policy and a permissions boundary instead of admin rights |
+| Edge and security | CloudFront with private origins (OAC), WAF rate limits, ACM, CloudFront Functions for headers and redirects |
+| Cost control | Costs capped by design: flat-rate CloudFront, WAF limits, Lambda concurrency and a kill switch that needs nobody watching *(kill switch in development)* |
+| Serverless API | Lambda Function URL behind CloudFront, DynamoDB single-table design with a GSI, TTL and conditional writes |
+| Data pipeline | Raw events to S3 as NDJSON, nightly aggregation to a stats page *(in development)* |
+| Privacy | No IP addresses, cookies, access logs or third-party analytics |
+| Testing | CDK assertion tests and Vitest |
+| Front end | TypeScript, Canvas 2D without a game engine, React |
+
+## Architecture
+
+```mermaid
+flowchart TB
+  browser(["Browser"]) -- "HTTPS" --> waf
+
+  subgraph edge["CloudFront"]
+    waf["WAF<br/>rate limits"] --> cf["Distribution"]
+  end
+
+  cf -- "/*" --> web[("S3<br/>static site")]
+  cf -. "/api/*" .-> api["Lambda<br/>Function URL"]
+  api -.-> ddb[("DynamoDB")]
+  api -.-> raw[("S3<br/>raw events")]
+  sched["EventBridge<br/>nightly"] -.-> curate["Lambda<br/>aggregate"]
+  curate -.-> raw
+  curate -.-> stats[("S3<br/>stats.json")]
+
+  gha["GitHub Actions"] -- "OIDC" --> cdk["AWS CDK"]
+  owner(["Owner"]) --> tf["Terraform"]
+```
+
+Solid: live. Dashed: in development. Region `eu-north-1`. Reasons for each choice: [`docs/architecture.md`](docs/architecture.md).
+
+## Run locally
 
 ```bash
 npm install
-npm run dev     # game at http://localhost:5173
-npm test        # Vitest
-npm run build
+npm run dev     # http://localhost:5173
+npm test
 ```
 
-The leaderboard locally (Docker), in three terminals:
+The API against DynamoDB Local (Docker): `npm run db`, `npm run dev:api` and `npm run dev:online` in three terminals.
 
-```bash
-npm run db          # DynamoDB Local, empty on every start
-npm run dev:api     # API at http://localhost:3001, creates the table
-npm run dev:online  # game, /api forwarded to the local API
-```
-
-Example data: add `?demo` to the address of the game or the stats page (`/tilastot/?demo`).
-
-Controls: space, arrow up, mouse or tap. Hold for a higher jump.
-
-## Documents
-
-- `docs/architecture.md`: architecture and decisions
-- `costs.md`: cost plan
-- `AWS.md`: checklist for the AWS work
-
-## Structure
+## Repository
 
 | Folder | Content |
 |---|---|
-| `web/` | The game (Vite, TypeScript, Canvas 2D) and the stats page (React) |
-| `api/` | Score API: one Lambda handler, DynamoDB |
-| `shared/` | Code shared by the front and the API: word lists, validation |
-| `docs/` | Documents |
-| `.github/workflows/` | CI: tests and build on every push; deploy started by hand and approved; uptime check twice a day |
+| `infra-bootstrap/` | Terraform: budgets, OIDC deploy role, state, certificate, WAF |
+| `infra/` | AWS CDK: the application stacks |
+| `api/` | Lambda handler |
+| `web/` | Game and stats page |
+| `shared/` | Validation shared by the front and the API |
+| `.github/workflows/` | Tests, deploys, uptime check |
