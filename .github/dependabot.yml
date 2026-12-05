@@ -1,0 +1,29 @@
+# Actions are pinned to commit SHAs (a moved tag cannot change what runs).
+# Dependabot opens a pull request when a new version comes out, so the pins do not go stale.
+# Version updates are grouped: at most one pull request per ecosystem per month.
+# Security updates come right away, outside this schedule (enabled in the repository settings).
+# Pull requests only run the tests; nothing is deployed without a manual run and an approval.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+
+  # One lockfile at the root covers the workspaces shared, api, web and infra.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ["*"]
+
+  # Provider updates change .terraform.lock.hcl only. The owner runs plan and apply by hand.
+  - package-ecosystem: terraform
+    directory: /infra-bootstrap
+    schedule:
+      interval: monthly
+    groups:
+      terraform:
+        patterns: ["*"]
