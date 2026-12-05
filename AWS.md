@@ -55,7 +55,6 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 - [x] DynamoDB provisioned Standard within the always-free 25 WCU / 25 RCU (table and index 5 each), not on-demand
 - [x] No EC2, RDS, ELB or X-Ray. WAF only as part of the CloudFront Free plan (0 USD); outside a plan a web ACL costs 5 USD/month
 - [x] CloudFront Free plan subscribed; WAF rate limits (per IP and for all requests) attached; the per-IP limit tested (2026-12-03)
-- [ ] S3 lifecycle rule for raw data (30 days), with the game events (not collected yet)
 - [x] CloudFront cache key without query strings, headers or cookies, so the leaderboard cache cannot be bypassed
 - [x] Function URL with IAM auth (OAC) only: direct calls are refused before the function runs (tested 2026-12-05: 403)
 - [x] Lambda concurrency quota raised from 10 to 1000 (Service Quotas), so the API can reserve 5
@@ -79,7 +78,7 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 2. **Skeleton:** Terraform baseline (budget, OIDC), `cdk bootstrap`, the first CDK stack (S3, CloudFront), OIDC deployment. Done 2026-12-03.
 3. **Static game online:** sections 3 and 5 checked. On CloudFront since 2026-12-05; the web host deploy is retired.
 4. **API:** Lambda, DynamoDB, daily caps, validation. Live 2026-12-05 (v1.0.0).
-5. **Nightly job and data:** EventBridge, S3 raw → curated. The nightly stats from the leaderboard are live (v1.1.0); game events and the raw layer are not built.
+5. **Nightly job and data:** EventBridge. The nightly stats from the leaderboard are live (v1.1.0); game events and a raw layer were left out.
 6. **Finishing:** documents, privacy check, cost check. Privacy notice updated 2026-12-05; cost check 2026-12-12.
 
 ## Decisions

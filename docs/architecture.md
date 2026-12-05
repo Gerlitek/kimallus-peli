@@ -10,9 +10,9 @@ Browser ── https://kimallus.gerlitek.fi
 CloudFront + WAF (flat-rate Free plan)
   │  /*            ──► S3          static site (private, OAC)
   │  /api/*        ──► Lambda Function URL (IAM auth, OAC)  ──► DynamoDB
-  │                                                         ──► S3 raw/ (NDJSON, 30 days)
   │  /stats.json   ──► S3          nightly summary
-EventBridge rule ──► Lambda: leaderboard (later raw/) ──► stats.json
+EventBridge rule ──► Lambda: leaderboard ──► stats.json
+CloudWatch alarm ──► Lambda: kill switch ──► API concurrency 0
 
 GitHub Actions ──(OIDC)──► CDK: application stacks
 Owner ──(Terraform)──────► account baseline
@@ -20,7 +20,7 @@ Owner ──(Terraform)──────► account baseline
 
 One distribution serves the site and the API under one origin: no CORS, and neither S3 nor Lambda answers past CloudFront.
 
-**Status:** the static site is live on S3 and CloudFront, deployed from GitHub Actions. The API and its kill switch are deployed (2026-12-05), and the game sends its scores to the shared leaderboard (`VITE_API_URL` in `web/.env.production`). A nightly job counts the year's leaderboard into `stats.json` for the stats page; game events and the raw layer are planned.
+**Status:** the static site is live on S3 and CloudFront, deployed from GitHub Actions. The API and its kill switch are deployed (2026-12-05), and the game sends its scores to the shared leaderboard (`VITE_API_URL` in `web/.env.production`). A nightly job counts the year's leaderboard into `stats.json` for the stats page. Game events are not collected.
 
 ## 2. Front
 
@@ -47,7 +47,6 @@ One Lambda (Node.js 24, arm64, TypeScript bundled with esbuild) behind a Functio
 |---|---|---|
 | `POST /api/scores` | a round's result; the session's best stays | body at most 1 KB, validated in `shared/score.ts` |
 | `GET /api/leaderboard` | top ten of the year | cached 60 s at CloudFront |
-| `POST /api/events` (planned) | events to the raw layer | 50 events, 16 KB |
 
 - **Function URL behind CloudFront, not API Gateway.** The URL is free and uses IAM auth: CloudFront signs every request (OAC), unsigned calls are refused before the code runs. AWS signing does not read the body, so the browser sends its SHA-256 in `x-amz-content-sha256`. Alternative: API Gateway HTTP API, whose free tier ends after 12 months.
 - **Answers are `no-store` unless they say otherwise**, so CloudFront never keeps a 429 or a 404.
@@ -58,7 +57,6 @@ One Lambda (Node.js 24, arm64, TypeScript bundled with esbuild) behind a Functio
 | Store | Content | Lifecycle |
 |---|---|---|
 | DynamoDB, provisioned 5 RCU / 5 WCU, one GSI | scores, daily counters | scores expire at year end, counters the day after (TTL) |
-| S3 `raw/` | events as NDJSON by day | deleted after 30 days |
 | S3 `stats.json` | nightly summary of the year's leaderboard for the stats page | replaced every night |
 
 - **Single table.** A score row is `SESSION#<id>` and holds the session's best. The write is one conditional `UpdateItem`, so a lower score never replaces a higher one and parallel requests cannot race.

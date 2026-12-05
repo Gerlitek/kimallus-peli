@@ -17,7 +17,7 @@ A browser game on a serverless AWS stack, built and deployed entirely as code. L
 | Edge and security | CloudFront with private origins (OAC), WAF rate limits, ACM, CloudFront Functions for headers and redirects |
 | Cost control | Costs capped by design: flat-rate CloudFront, WAF limits, Lambda concurrency and a kill switch that needs nobody watching |
 | Serverless API | Lambda Function URL behind CloudFront, DynamoDB single-table design with a GSI, TTL and conditional writes |
-| Data pipeline | Nightly aggregation of the leaderboard to a stats page; raw events to S3 as NDJSON *(in development)* |
+| Data pipeline | Nightly aggregation of the leaderboard into `stats.json` for the stats page |
 | Privacy | No IP addresses, cookies, access logs or third-party analytics |
 | Testing | CDK assertion tests and Vitest |
 | Front end | TypeScript, Canvas 2D without a game engine, React |
@@ -44,14 +44,15 @@ flowchart TB
   cf -- "/*" --> web[("S3<br/>static site")]
   cf -- "/api/*" --> api["Lambda<br/>Function URL"]
   api --> ddb[("DynamoDB")]
-  api -.-> raw[("S3<br/>raw events")]
-  sched["EventBridge<br/>nightly"] --> curate["Lambda<br/>aggregate"]
-  curate --> ddb
-  curate -.-> raw
-  curate --> stats[("S3<br/>stats.json")]
+  sched["EventBridge<br/>nightly"] --> stats["Lambda<br/>aggregate"]
+  stats -- "query" --> ddb
+  stats -- "stats.json" --> web
+  alarm["CloudWatch alarm<br/>calls per hour"] --> kill["Lambda<br/>kill switch"]
+  kill -- "throttle to zero" --> api
+  alarm -- "mail" --> sns["SNS"]
 ```
 
-Solid: live. Dashed: in development. Region `eu-north-1`. Reasons for each choice: [`docs/architecture.md`](docs/architecture.md).
+Region `eu-north-1`. Reasons for each choice: [`docs/architecture.md`](docs/architecture.md).
 
 ## Run locally
 
