@@ -91,7 +91,11 @@ jobs:
           {
             echo '### cdk diff'
             echo '```'
-            sed -n '/^Stack /,$p' diff.txt | sed -E 's/[0-9]{12}/************/g'
+            # Only the stacks and their changes: CDK's progress lines and repeated blank lines are left out.
+            sed -n '/^Stack /,$p' diff.txt \
+              | grep -vE '^(start|success): |^Hold on while' \
+              | cat -s \
+              | sed -E 's/[0-9]{12}/************/g'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Warn about removals and replacements
