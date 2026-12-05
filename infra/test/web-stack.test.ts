@@ -1,22 +1,36 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { App } from 'aws-cdk-lib';
+import { App, Stack } from 'aws-cdk-lib';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { WebStack } from '../lib/web-stack';
 
-function synth(certificateArn?: string, webAclArn?: string): Template {
+function synth(certificateArn?: string, webAclArn?: string, withApi = false): Template {
   const dist = mkdtempSync(join(tmpdir(), 'kimallus-dist-'));
   writeFileSync(join(dist, 'index.html'), '<!doctype html>');
-  const stack = new WebStack(new App(), 'test', {
+  const app = new App();
+  const stack = new WebStack(app, 'test', {
     env: { account: '111111111111', region: 'eu-north-1' },
     webDistPath: dist,
     domainName: 'game.example.com',
     certificateArn,
     webAclArn,
+    apiUrl: withApi ? apiFunctionUrl(app) : undefined,
   });
   return Template.fromStack(stack);
+}
+
+/** A stand-in for the api stack's Function URL, in its own stack as in the real app. */
+function apiFunctionUrl(app: App): lambda.FunctionUrl {
+  const stack = new Stack(app, 'api', { env: { account: '111111111111', region: 'eu-north-1' } });
+  const fn = new lambda.Function(stack, 'Api', {
+    runtime: lambda.Runtime.NODEJS_24_X,
+    handler: 'index.handler',
+    code: lambda.Code.fromInline('exports.handler = async () => ({})'),
+  });
+  return fn.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.AWS_IAM });
 }
 
 describe('web stack', () => {
@@ -78,6 +92,32 @@ describe('web stack', () => {
     const acl = 'arn:aws:wafv2:us-east-1:111111111111:global/webacl/site/abc';
     synth(undefined, acl).hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: { WebACLId: acl },
+    });
+  });
+
+  it('serves the API under /api/* with signed requests and managed policies only', () => {
+    template.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: { CacheBehaviors: Match.absent() },
+    });
+    const withApi = synth(undefined, undefined, true);
+    withApi.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: {
+        CacheBehaviors: [
+          Match.objectLike({
+            PathPattern: '/api/*',
+            ViewerProtocolPolicy: 'https-only',
+            AllowedMethods: Match.arrayWith(['POST']),
+            CachePolicyId: '658327ea-f89d-4fab-a63d-7e88639e58f6', // Managed-CachingOptimized
+            OriginRequestPolicyId: 'b689b0a8-53d0-40ab-baf2-68738e2966ac', // Managed-AllViewerExceptHostHeader
+            FunctionAssociations: Match.absent(), // the index rewrite would redirect /api/leaderboard
+          }),
+        ],
+      },
+    });
+    withApi.resourceCountIs('AWS::CloudFront::OriginAccessControl', 2);
+    withApi.hasResourceProperties('AWS::Lambda::Permission', {
+      Action: 'lambda:InvokeFunctionUrl',
+      Principal: 'cloudfront.amazonaws.com',
     });
   });
 

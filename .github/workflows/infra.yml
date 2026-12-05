@@ -12,9 +12,9 @@ name: infra
 on:
   push:
     branches: [main]
-    paths: ['infra/**', 'web/**', 'shared/**', 'package.json', 'package-lock.json', '.github/workflows/infra.yml']
+    paths: ['infra/**', 'api/**', 'web/**', 'shared/**', 'package.json', 'package-lock.json', '.github/workflows/infra.yml']
   pull_request:
-    paths: ['infra/**', 'web/**', 'shared/**', 'package.json', 'package-lock.json', '.github/workflows/infra.yml']
+    paths: ['infra/**', 'api/**', 'web/**', 'shared/**', 'package.json', 'package-lock.json', '.github/workflows/infra.yml']
   workflow_dispatch:
 
 permissions:

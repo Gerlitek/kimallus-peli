@@ -12,8 +12,13 @@ const MAX_BODY = 1024;
  */
 export const DAILY_MAX = { scores: 2000, leaderboard: 5000 } as const;
 
+/** Answers are not cached unless they say so: CloudFront would otherwise keep a 429 or a 404 for a day. */
 function json(statusCode: number, body: unknown, headers: Record<string, string> = {}): LambdaFunctionURLResult {
-  return { statusCode, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) };
+  return {
+    statusCode,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers },
+    body: JSON.stringify(body),
+  };
 }
 
 const TOO_MANY = json(429, { error: 'daily limit reached' });
