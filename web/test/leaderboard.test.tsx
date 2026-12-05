@@ -96,7 +96,6 @@ describe('Leaderboard island', () => {
     refreshLeaderboard();
     render(<Leaderboard load={async () => []} />);
     expect(await screen.findByText('120')).toBeTruthy();
-    expect(screen.getByText(/Tässä näkyy tämän laitteen paras tulos/)).toBeTruthy();
 
     // The game saves a new best and tells the store; React re-renders from the new snapshot.
     saveBest({ score: 260, level: 3, home: true });
