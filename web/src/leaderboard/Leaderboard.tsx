@@ -29,12 +29,7 @@ export function Leaderboard({ load = fetchScores }: Props) {
   }, [round, load]);
 
   const rows = rankRows(others, own);
-  const note =
-    rows.length === 0
-      ? 'Pelaa, niin paras tuloksesi tulee tähän.'
-      : others.length === 0
-        ? 'Tässä näkyy tämän laitteen paras tulos. Yhteinen taulukko tulee myöhemmin.'
-        : '';
+  const note = rows.length === 0 ? 'Pelaa, niin paras tuloksesi tulee tähän.' : '';
 
   return (
     <>

@@ -151,9 +151,9 @@ export class RideScene implements Scene {
   private stationsOffered = 0;
   private starsCollected = 0;
   private shared = false;
-  /** Painted hooves stay for the rest of the visit, also in later runs. */
+  /** Painted hooves stay for the rest of the visit, also in later runs, until a new name starts a new player. */
   private hooves: readonly (readonly string[])[] = [[], [], [], []];
-  /** Clips in the mane stay too. */
+  /** Clips in the mane stay too, on the same terms. */
   private clips: readonly (string | null)[] = [];
 
   constructor(private readonly hud: RideHud) {
@@ -170,6 +170,17 @@ export class RideScene implements Scene {
 
   exit(): void {
     this.hud.message(null);
+  }
+
+  /**
+   * After a new name: a new player. The best belonged to the old name, so the new one starts from its own (none yet),
+   * and the unicorn is undecorated again, so the new player gets to paint the hooves and place the clips.
+   */
+  newPlayer(): void {
+    this.best = this.saved = loadBest().score;
+    this.hud.best(this.best);
+    this.hooves = [[], [], [], []];
+    this.clips = [];
   }
 
   private reset(): void {

@@ -3,7 +3,7 @@ import { LEVEL_COUNT, TOP, type ScoreRow } from '@kimallus/shared';
 import { isValidName, rollName } from '../logic/names';
 import { seeded } from '../logic/random';
 import { DEMO, getJson, postJson } from '../systems/api';
-import { loadName, sessionId, type BestRun } from '../systems/storage';
+import { loadName, sameNames, sessionId, type BestRun } from '../systems/storage';
 
 /** Sends a finished run to the shared leaderboard. The server keeps this session's best. Nothing waits for it. */
 export function submitScore(run: BestRun): void {
@@ -37,14 +37,20 @@ export interface RankedRow {
   own: boolean;
 }
 
+const sameRow = (a: ScoreRow, b: ScoreRow) =>
+  sameNames(a.name, b.name) && a.score === b.score && a.level === b.level && a.home === b.home;
+
 /**
- * The top rows with this browser's own best among them. The own row goes where its score puts it;
- * below the top it is shown last, without a rank.
+ * The top rows with this browser's own best among them. Once the server has the own best, that row is marked
+ * as the own one, not shown twice. Otherwise the own row goes where its score puts it; below the top it is
+ * shown last, without a rank.
  */
 export function rankRows(others: ScoreRow[], own: ScoreRow | null): RankedRow[] {
   const sorted = [...others].sort((a, b) => b.score - a.score).slice(0, TOP);
   const rows: RankedRow[] = sorted.map((row) => ({ row, rank: '', own: false }));
-  if (own) {
+  const onServer = own ? rows.find((r) => sameRow(r.row, own)) : undefined;
+  if (onServer) onServer.own = true;
+  else if (own) {
     const at = sorted.findIndex((r) => own.score >= r.score);
     if (at >= 0 || sorted.length < TOP) {
       rows.splice(at >= 0 ? at : rows.length, 0, { row: own, rank: '', own: true });

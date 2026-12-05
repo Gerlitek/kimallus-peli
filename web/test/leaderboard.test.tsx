@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Leaderboard } from '../src/leaderboard/Leaderboard';
 import { rankRows } from '../src/leaderboard/rows';
 import { refreshLeaderboard } from '../src/leaderboard/store';
-import { saveBest, saveName } from '../src/systems/storage';
+import { clearBest, loadBest, newSession, saveBest, saveName, sessionId } from '../src/systems/storage';
 
 const NAME: NameIndexes = [0, 0, 1, 0];
 const row = (score: number): ScoreRow => ({ name: [1, 1, 2, 1], score, level: 1, home: false });
@@ -30,6 +30,53 @@ describe('rankRows', () => {
   it('is empty with no rows and no own best', () => {
     expect(rankRows([], null)).toEqual([]);
   });
+
+  it('marks the own best on the server as the own row instead of showing it twice', () => {
+    const ranked = rankRows([row(300), row(200), row(100)], row(200));
+    expect(ranked.map((r) => [r.rank, r.row.score, r.own])).toEqual([
+      ['1.', 300, false],
+      ['2.', 200, true],
+      ['3.', 100, false],
+    ]);
+  });
+
+  it('keeps a server row with the same score but another name apart from the own row', () => {
+    const other: ScoreRow = { ...row(200), name: NAME };
+    expect(rankRows([other], row(200)).filter((r) => r.own)).toHaveLength(1);
+    expect(rankRows([other], row(200))).toHaveLength(2);
+  });
+});
+
+describe('the best belongs to its name', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('starts from nothing after a new name, and the old best is not shown for it', () => {
+    saveName(NAME);
+    saveBest({ score: 120, level: 2, home: false });
+    expect(loadBest().score).toBe(120);
+    saveName([1, 1, 2, 1]);
+    expect(loadBest()).toEqual({ score: 0, level: 1, home: false });
+  });
+
+  it('keeps a best saved before names were stored with it, until the name changes', () => {
+    saveName(NAME);
+    localStorage.setItem('kimallus.best', JSON.stringify({ score: 90, level: 1, home: false, year: new Date().getUTCFullYear() }));
+    expect(loadBest().score).toBe(90);
+    // What a new name does (main.ts): without clearing, the old best would follow every new name.
+    clearBest();
+    saveName([1, 1, 2, 1]);
+    expect(loadBest().score).toBe(0);
+  });
+
+  it('gives a new name a new session, so the server keeps its scores on their own row', () => {
+    const first = sessionId();
+    expect(sessionId()).toBe(first);
+    newSession();
+    expect(sessionId()).not.toBe(first);
+  });
 });
 
 describe('Leaderboard island', () => {
@@ -49,7 +96,6 @@ describe('Leaderboard island', () => {
     refreshLeaderboard();
     render(<Leaderboard load={async () => []} />);
     expect(await screen.findByText('120')).toBeTruthy();
-    expect(screen.getByText(/Tässä näkyy tämän laitteen paras tulos/)).toBeTruthy();
 
     // The game saves a new best and tells the store; React re-renders from the new snapshot.
     saveBest({ score: 260, level: 3, home: true });
