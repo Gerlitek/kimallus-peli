@@ -41,8 +41,12 @@ flowchart TB
   curate -.-> raw
   curate --> stats[("S3<br/>stats.json")]
 
-  gha["GitHub Actions"] -- "OIDC" --> cdk["AWS CDK"]
-  owner(["Owner"]) --> tf["Terraform"]
+  subgraph iac["Infrastructure as code"]
+    direction LR
+    owner(["Owner"]) -- "plan, apply" --> tf["Terraform<br/>account baseline"]
+    tf -- "deploy role" --> gha["GitHub Actions"]
+    gha -- "OIDC" --> cdk["AWS CDK<br/>application stacks"]
+  end
 ```
 
 Solid: live. Dashed: in development. Region `eu-north-1`. Reasons for each choice: [`docs/architecture.md`](docs/architecture.md).
