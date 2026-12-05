@@ -115,7 +115,7 @@ Why two tools: the CI role must exist before CDK can deploy (chicken and egg); t
 | Workflow | Steps |
 |---|---|
 | `web.yml` | type check, Vitest, build |
-| `infra.yml` | stack tests and `cdk synth` without AWS access; started by hand on `main`: OIDC sign-in, `cdk diff`, then `cdk deploy`, each approved separately in `production` |
+| `infra.yml` | stack tests and `cdk synth` without AWS access; started by hand on `main`: OIDC sign-in, `cdk diff`, then `cdk deploy`, each approved separately in `production`. The diff is shown on the run page, and removals or replacements raise a warning there (page uploads excepted) |
 | `bootstrap.yml` | `terraform fmt` and `validate`, no AWS credentials |
 | `monitor.yml` | twice a day: pages answer, the certificate has 14 days left |
 

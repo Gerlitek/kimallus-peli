@@ -80,7 +80,26 @@ jobs:
         run: test -n "$WEB_ACL_ARN" && test -n "$CERTIFICATE_ARN"
       - name: Show the changes
         working-directory: infra
-        run: npx cdk diff
+        # The diff also goes on the run page, so it can be read without opening the log.
+        # The log masks the account ID; the summary is not relied on to do the same.
+        run: |
+          set -o pipefail
+          npx cdk diff 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee diff.txt
+          {
+            echo '### cdk diff'
+            echo '```'
+            sed -n '/^Stack /,$p' diff.txt | sed -E 's/[0-9]{12}/************/g'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Warn about removals and replacements
+        working-directory: infra
+        # A warning, not a failure: a removal can be intended, and the deploy approval decides.
+        # The page and asset uploads (BucketDeployment) "may be replaced" on every deploy, so they do not count.
+        run: |
+          grep -E '^\[-\] |requires replacement|may be replaced| replace$' diff.txt \
+            | grep -v 'Custom::CDKBucketDeployment' \
+            | sed -E 's/[0-9]{12}/************/g' \
+            | while IFS= read -r line; do echo "::warning title=Removal or replacement in cdk diff::$line"; done
 
   # Same commit and same inputs as the diff job. Each job that uses the environment
   # waits for its own approval.
