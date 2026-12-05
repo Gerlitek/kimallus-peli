@@ -21,7 +21,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: infra-${{ github.ref }}
+  # Deploys (workflow_dispatch) queue among themselves. Push and pull request runs only test and
+  # synth, so they get their own queue: a deploy waiting for approval no longer holds them up,
+  # and a queued push run is not cancelled by the next one (that showed as a failing badge).
+  group: infra-${{ github.event_name }}-${{ github.ref }}
   # Never cancel a running deploy halfway. Only superseded pull request runs are cancelled.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

@@ -18,6 +18,11 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    # The Node types follow the Lambda runtime (Node 24): newer types would accept APIs that fail at run time.
+    # Raised by hand together with the runtime.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   # Provider updates change .terraform.lock.hcl only. The owner runs plan and apply by hand.
   - package-ecosystem: terraform
