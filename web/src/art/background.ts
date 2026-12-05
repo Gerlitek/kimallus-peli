@@ -1,4 +1,5 @@
 import { PALETTE as C } from './palette';
+import { drawPlanet } from './planet';
 import { blob, softStar } from './shapes';
 import { drawTwinkle, GLITTER_COLORS } from './sparkle';
 import { seeded } from '../logic/random';
@@ -9,6 +10,9 @@ interface CuteStar { x: number; y: number; r: number; phase: number; color: stri
 interface Flake { x: number; y: number; size: number; phase: number; color: string }
 
 const wrap = (v: number, span: number) => ((v % span) + span) % span;
+
+/** The big ringed asteroid planet: in the sky at the start, it drifts past with the asteroids and does not come back. */
+const PLANET = { startX: 320, y: 105, r: 58, drift: 0.18, margin: 130 } as const;
 
 /**
  * Pink galaxy, kept calm for small children but full of stars and sparkle:
@@ -74,6 +78,10 @@ export class Background {
       ctx.fill(blob(wrap(s.x - scroll * 0.04, w), s.y, s.r, s.r, { points: 6, wobble: 0 }));
     }
     ctx.globalAlpha = 1;
+
+    // In front of the tiny stars, behind everything else in the sky
+    const planetX = PLANET.startX - scroll * PLANET.drift;
+    if (planetX > -PLANET.margin) drawPlanet(ctx, planetX, PLANET.y, PLANET.r, t);
 
     // Plump pastel stars: the star theme, gently bobbing
     for (const s of this.cuteStars) {
