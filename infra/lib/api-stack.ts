@@ -26,6 +26,8 @@ const repoRoot = join(import.meta.dirname, '../..');
 export class ApiStack extends Stack {
   /** For the web stack, which serves it under /api/*. */
   readonly functionUrl: lambda.FunctionUrl;
+  /** For the jobs stack, which counts the scores for the stats page. */
+  readonly table: dynamodb.ITable;
 
   constructor(scope: Construct, id: string, props: StackProps) {
     // Every role in the stack gets the boundary from Terraform (cdk-permissions.tf).
@@ -44,6 +46,7 @@ export class ApiStack extends Stack {
       timeToLiveAttribute: 'expires',
       removalPolicy: RemovalPolicy.RETAIN,
     });
+    this.table = table;
     table.addGlobalSecondaryIndex({
       indexName: 'leaderboard',
       partitionKey: { name: 'board', type: dynamodb.AttributeType.STRING },
@@ -119,9 +122,12 @@ export class ApiStack extends Stack {
  * Logs kept 7 days. JSON format with the system level WARN leaves out Lambda's START, END and
  * REPORT lines for every call, so a flood of calls does not become a flood of paid log data.
  */
-function quietLogs(scope: Construct, id: string) {
+export function quietLogs(scope: Construct, id: string) {
   return {
-    logGroup: new logs.LogGroup(scope, id, { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: RemovalPolicy.DESTROY }),
+    logGroup: new logs.LogGroup(scope, id, {
+      retention: logs.RetentionDays.ONE_WEEK,
+      removalPolicy: RemovalPolicy.DESTROY,
+    }),
     loggingFormat: lambda.LoggingFormat.JSON,
     systemLogLevelV2: lambda.SystemLogLevel.WARN,
     applicationLogLevelV2: lambda.ApplicationLogLevel.INFO,

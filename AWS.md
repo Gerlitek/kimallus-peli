@@ -102,5 +102,6 @@ Tick the items as the work goes on. Architecture and costs: `docs/architecture.m
 | 2026-12-03 | CDK deploys with a limited policy and a permissions boundary, not `AdministratorAccess` | the CI role reaches CloudFormation's rights, so those rights are the real limit |
 | 2026-12-03 | Kill switch design chosen after trying the CloudFront Free plan on the real distribution | with the Free plan CloudFront cannot add cost, and the switch only watches Lambda |
 | 2026-12-03 | Deploy approved in two steps; the GitHub role cannot assume CDK's lookup role | the diff is read before anything changes; the lookup role can read the whole account, the Terraform state included |
+| 2026-12-05 | Stats page first from the leaderboard table (nightly Lambda, EventBridge rule); game events later | a useful page within the time limit, no new data collected |
 | 2026-12-04 | Kill switch throttles the API to zero (reserved concurrency 0), alarm at 3000 calls per hour; alert topic in Terraform | refused calls are not billed and the game keeps working; the owner's address stays out of the repo |
 | 2026-12-03 | Cost guards in three layers: CloudFront Free plan, WAF rate limits, Lambda guards with a kill switch | costs are prevented by design first; shutting the site down is the last resort |

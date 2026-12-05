@@ -3,6 +3,7 @@
 import { join } from 'node:path';
 import { App, DefaultStackSynthesizer, Tags } from 'aws-cdk-lib';
 import { ApiStack } from '../lib/api-stack';
+import { JobsStack } from '../lib/jobs-stack';
 import { WebStack } from '../lib/web-stack';
 
 const app = new App();
@@ -18,7 +19,7 @@ const env = { account: process.env.CDK_DEFAULT_ACCOUNT, region: 'eu-north-1' };
 
 const api = new ApiStack(app, 'kimallus-api', { env, synthesizer: synthesizer() });
 
-new WebStack(app, 'kimallus-web', {
+const web = new WebStack(app, 'kimallus-web', {
   env,
   synthesizer: synthesizer(),
   webDistPath: join(import.meta.dirname, '../../web/dist'),
@@ -29,6 +30,8 @@ new WebStack(app, 'kimallus-web', {
   webAclArn: process.env.WEB_ACL_ARN || undefined,
   apiUrl: api.functionUrl,
 });
+
+new JobsStack(app, 'kimallus-jobs', { env, synthesizer: synthesizer(), table: api.table, bucket: web.bucket });
 
 // Costs show per project in Cost Explorer.
 Tags.of(app).add('project', 'kimallus');

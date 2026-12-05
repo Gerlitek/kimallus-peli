@@ -9,7 +9,7 @@ export function StatsPage({ demo }: { demo: boolean }) {
   if (state.status !== 'ready') {
     return (
       <div className="status" role="status" aria-busy={state.status === 'loading'}>
-        {state.status === 'loading' ? 'Haetaan tilastoja…' : 'Tilastot tulevat näkyviin, kun peli on julkaistu ja sitä on pelattu.'}
+        {state.status === 'loading' ? 'Haetaan tilastoja…' : 'Tilastot tulevat näkyviin ensimmäisen yön jälkeen.'}
       </div>
     );
   }
@@ -18,7 +18,9 @@ export function StatsPage({ demo }: { demo: boolean }) {
   return (
     <>
       {state.demo && (
-        <p className="status demo">Esimerkkidataa: luvut ovat keksittyjä ja näyttävät vain, miltä sivu tulee näyttämään.</p>
+        <p className="status demo">
+          Esimerkkidataa: luvut ovat keksittyjä ja näyttävät vain, miltä sivu tulee näyttämään.
+        </p>
       )}
       <section className="tiles" aria-label="Tärkeimmät luvut">
         {toTiles(summary).map((t) => (
@@ -34,7 +36,8 @@ export function StatsPage({ demo }: { demo: boolean }) {
         ))}
       </div>
       <footer>
-        Päivitetty {new Date(summary.generated).toLocaleString('fi-FI')}. Tähtiä kerätty yhteensä {fmt(summary.stars)}.
+        Päivitetty {new Date(summary.generated).toLocaleString('fi-FI')}.
+        {summary.events && ` Tähtiä kerätty yhteensä ${fmt(summary.events.stars)}.`}
       </footer>
     </>
   );

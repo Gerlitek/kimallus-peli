@@ -19,6 +19,17 @@ describe('StatsPage', () => {
     expect(screen.queryByText(/Esimerkkidataa/)).toBeNull();
   });
 
+  it('draws the leaderboard part alone, as the nightly job writes it today', async () => {
+    const { events: _, ...scoresOnly } = DEMO_SUMMARY;
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(scoresOnly))));
+    render(<StatsPage demo={false} />);
+
+    expect(await screen.findByText('pelaajaa vuonna 2026')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Korkein saavutettu taso' })).toBeTruthy();
+    expect(screen.queryByText('pelikertaa')).toBeNull();
+    expect(screen.queryByText(/Tähtiä kerätty/)).toBeNull();
+  });
+
   it('says the numbers are on their way when there is no stats.json yet', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('not found', { status: 404 })));
     render(<StatsPage demo={false} />);

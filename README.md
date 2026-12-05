@@ -17,7 +17,7 @@ A browser game on a serverless AWS stack, built and deployed entirely as code. L
 | Edge and security | CloudFront with private origins (OAC), WAF rate limits, ACM, CloudFront Functions for headers and redirects |
 | Cost control | Costs capped by design: flat-rate CloudFront, WAF limits, Lambda concurrency and a kill switch that needs nobody watching |
 | Serverless API | Lambda Function URL behind CloudFront, DynamoDB single-table design with a GSI, TTL and conditional writes |
-| Data pipeline | Raw events to S3 as NDJSON, nightly aggregation to a stats page *(in development)* |
+| Data pipeline | Nightly aggregation of the leaderboard to a stats page; raw events to S3 as NDJSON *(in development)* |
 | Privacy | No IP addresses, cookies, access logs or third-party analytics |
 | Testing | CDK assertion tests and Vitest |
 | Front end | TypeScript, Canvas 2D without a game engine, React |
@@ -36,9 +36,10 @@ flowchart TB
   cf -- "/api/*" --> api["Lambda<br/>Function URL"]
   api --> ddb[("DynamoDB")]
   api -.-> raw[("S3<br/>raw events")]
-  sched["EventBridge<br/>nightly"] -.-> curate["Lambda<br/>aggregate"]
+  sched["EventBridge<br/>nightly"] --> curate["Lambda<br/>aggregate"]
+  curate --> ddb
   curate -.-> raw
-  curate -.-> stats[("S3<br/>stats.json")]
+  curate --> stats[("S3<br/>stats.json")]
 
   gha["GitHub Actions"] -- "OIDC" --> cdk["AWS CDK"]
   owner(["Owner"]) --> tf["Terraform"]
