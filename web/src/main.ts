@@ -5,7 +5,7 @@ import { HEIGHT, WIDTH, type Scene } from './scenes/scene';
 import { mountLeaderboard, refreshLeaderboard } from './leaderboard';
 import { formatName, rollName } from './logic/names';
 import { Input } from './systems/input';
-import { loadName, newSession, saveName } from './systems/storage';
+import { clearBest, loadName, newSession, saveName } from './systems/storage';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#play')!;
 const ctx = canvas.getContext('2d')!;
@@ -52,6 +52,7 @@ function showName(name: ReturnType<typeof rollName>): void {
 showName(loadName() ?? rollName(Math.random));
 // A new name is a new player: the best score and the server's row start over (the best belongs to its name).
 function newName(): void {
+  clearBest();
   newSession();
   showName(rollName(Math.random));
   ride.reloadBest();

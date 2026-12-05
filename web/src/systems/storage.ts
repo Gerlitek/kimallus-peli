@@ -35,6 +35,15 @@ export function loadBest(): BestRun {
   return { score: 0, level: 1, home: false };
 }
 
+/** A new name is a new player: its best starts from nothing, whatever was stored before. */
+export function clearBest(): void {
+  try {
+    localStorage.removeItem(BEST_KEY);
+  } catch {
+    // Nothing stored.
+  }
+}
+
 export function saveBest(run: BestRun): void {
   try {
     localStorage.setItem(BEST_KEY, JSON.stringify({ ...run, year: thisYear(), name: loadName() }));
