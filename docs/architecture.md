@@ -12,7 +12,7 @@ CloudFront + WAF (flat-rate Free plan)
   │  /api/*        ──► Lambda Function URL (IAM auth, OAC)  ──► DynamoDB
   │                                                         ──► S3 raw/ (NDJSON, 30 days)
   │  /stats.json   ──► S3          nightly summary
-EventBridge Scheduler ──► Lambda: raw/ ──► stats.json
+EventBridge rule ──► Lambda: leaderboard (later raw/) ──► stats.json
 
 GitHub Actions ──(OIDC)──► CDK: application stacks
 Owner ──(Terraform)──────► account baseline
@@ -20,7 +20,7 @@ Owner ──(Terraform)──────► account baseline
 
 One distribution serves the site and the API under one origin: no CORS, and neither S3 nor Lambda answers past CloudFront.
 
-**Status:** the static site is live on S3 and CloudFront, deployed from GitHub Actions. The API and its kill switch are deployed (2026-12-05), and the game sends its scores to the shared leaderboard (`VITE_API_URL` in `web/.env.production`). The nightly job is planned.
+**Status:** the static site is live on S3 and CloudFront, deployed from GitHub Actions. The API and its kill switch are deployed (2026-12-05), and the game sends its scores to the shared leaderboard (`VITE_API_URL` in `web/.env.production`). A nightly job counts the year's leaderboard into `stats.json` for the stats page; game events and the raw layer are planned.
 
 ## 2. Front
 
@@ -59,13 +59,14 @@ One Lambda (Node.js 24, arm64, TypeScript bundled with esbuild) behind a Functio
 |---|---|---|
 | DynamoDB, provisioned 5 RCU / 5 WCU, one GSI | scores, daily counters | scores expire at year end, counters the day after (TTL) |
 | S3 `raw/` | events as NDJSON by day | deleted after 30 days |
-| S3 `stats.json` | nightly summary for the stats page | replaced every night |
+| S3 `stats.json` | nightly summary of the year's leaderboard for the stats page | replaced every night |
 
 - **Single table.** A score row is `SESSION#<id>` and holds the session's best. The write is one conditional `UpdateItem`, so a lower score never replaces a higher one and parallel requests cannot race.
 - **GSI `leaderboard`:** partition key the UTC year, sort key the score, projection only the shown fields. The top ten is one Query, never a Scan. Counter rows have no year attribute, so the index is sparse.
 - **Daily counters** use atomic `ADD` with a condition `n < max`: 2000 scores and 5000 leaderboard reads a day, then 429.
 - **Provisioned, not on-demand:** within the always-free 25 RCU / 25 WCU, and the capacity is also a ceiling. The classic `Table` construct, since `TableV2` always autoscales writes.
-- **Privacy:** no IP addresses, no player names in events. The session id changes when the tab closes.
+- **Nightly stats** (`kimallus-jobs`, `api/src/stats.ts`): an EventBridge rule calls a Lambda at 01:00 UTC. It reads the year's rows with one paged Query on the GSI, only `score`, `level` and `home`, and writes `stats.json` (players, got home, best and median score, highest level) to the site bucket. Players are counted as score rows: one per name and its session. Its role may only query the table and put that one file. An EventBridge rule rather than EventBridge Scheduler: the rule calls the function through the function's resource policy, while Scheduler needs a role of its own, which the permissions boundary would have to allow. The site deploy leaves `stats.json` out of its prune, so a deploy does not delete it.
+- **Privacy:** no IP addresses, no player names in events or in `stats.json`. The session id changes when the tab closes.
 
 ## 6. Costs and their guards
 
@@ -137,4 +138,5 @@ Why two tools: the CI role must exist before CDK can deploy (chicken and egg); t
 | CDK deploys with a limited policy and a boundary (2026-12-03) | the CI role reaches CloudFormation's rights, so those rights are the real limit |
 | Static site to CloudFront before the kill switch (2026-12-04) | the Free plan has no overage charges and the WAF limits are tested; the kill switch guards Lambda and comes before the API goes public |
 | Kill switch throttles the API to zero (2026-12-04) | refused calls are not billed and the game keeps working |
+| Stats from the leaderboard table first, game events later (2026-12-05) | a useful stats page without collecting new data; an EventBridge rule needs no extra role |
 | Leaderboard starts over every UTC year (2026-11-27) | only what is shown is kept; the table stays small |

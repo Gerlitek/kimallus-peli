@@ -88,6 +88,13 @@ describe('web stack', () => {
     template.allResourcesProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 });
   });
 
+  it('leaves stats.json alone on deploy: the nightly job writes it, not the build', () => {
+    template.hasResourceProperties('Custom::CDKBucketDeployment', {
+      Exclude: ['assets/*', 'stats.json'],
+      Prune: true,
+    });
+  });
+
   it('attaches the web ACL when one is given', () => {
     const acl = 'arn:aws:wafv2:us-east-1:111111111111:global/webacl/site/abc';
     synth(undefined, acl).hasResourceProperties('AWS::CloudFront::Distribution', {

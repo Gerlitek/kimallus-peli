@@ -28,6 +28,9 @@ export interface WebStackProps extends StackProps {
 const functionsDir = join(import.meta.dirname, '../functions');
 
 export class WebStack extends Stack {
+  /** For the jobs stack, which writes stats.json here. */
+  readonly bucket: s3.IBucket;
+
   constructor(scope: Construct, id: string, props: WebStackProps) {
     // Every role in the stack gets the boundary from Terraform (cdk-permissions.tf).
     // Without it the deploy is refused: CloudFormation may only create bounded roles.
@@ -41,6 +44,7 @@ export class WebStack extends Stack {
       enforceSSL: true,
       removalPolicy: RemovalPolicy.DESTROY,
     });
+    this.bucket = bucket;
 
     // CloudFront Functions instead of a response headers policy and S3 website
     // hosting: they work with a private bucket and on every CloudFront pricing plan.
@@ -114,7 +118,8 @@ export class WebStack extends Stack {
     const pages = new s3deploy.BucketDeployment(this, 'DeployPages', {
       sources: [source],
       destinationBucket: bucket,
-      exclude: ['assets/*'],
+      // stats.json is written by the nightly job, not the build: excluded, so the deploy does not delete it.
+      exclude: ['assets/*', 'stats.json'],
       cacheControl: [s3deploy.CacheControl.noCache()],
       distribution,
       distributionPaths: ['/*'],
