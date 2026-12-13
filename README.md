@@ -1,11 +1,11 @@
-# Kimallus
+# Kimallus (Sparkly)
 
 [![web](https://github.com/Gerlitek/kimallus-peli/actions/workflows/web.yml/badge.svg)](https://github.com/Gerlitek/kimallus-peli/actions/workflows/web.yml)
 [![infra](https://github.com/Gerlitek/kimallus-peli/actions/workflows/infra.yml/badge.svg)](https://github.com/Gerlitek/kimallus-peli/actions/workflows/infra.yml)
 
 > **Suomeksi:** Selainpeli serverless-AWS:ssä, jonka koko infrastruktuuri on koodina: Terraform, AWS CDK, GitHub Actions ja OIDC. Kulut on rajattu rakenteella, ei valvonnalla. Pelattavissa: [kimallus.gerlitek.fi](https://kimallus.gerlitek.fi).
 
-A browser game on a serverless AWS stack, built and deployed entirely as code. Live at **[kimallus.gerlitek.fi](https://kimallus.gerlitek.fi)**.
+Sparkly (Kimallus in Finnish) is a browser game on a serverless AWS stack, built and deployed entirely as code. Live at **[kimallus.gerlitek.fi](https://kimallus.gerlitek.fi)**.
 
 ## What it covers
 
